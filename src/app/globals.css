@@ -1,53 +1,76 @@
-:root {
-  color-scheme: dark;
-  --background: #0c0e0d;
-  --surface: #121513;
-  --surface-raised: #181c19;
-  --border: #282e2a;
-  --foreground: #f3f5f2;
-  --muted: #8d9890;
-  --green: #b7f36b;
-  --green-dark: #192510;
-  --danger: #ff8a80;
+@import "tailwindcss";
+
+@theme {
+  --color-background: #0a0d0b;
+  --color-surface: #111612;
+  --color-surface-raised: #171d18;
+  --color-border: #29332b;
+  --color-foreground: #f3f6f0;
+  --color-muted: #a0aca1;
+  --color-green: #baf77a;
+  --color-green-dark: #192510;
+  --color-danger: #ff8a80;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
 
-html,
-body {
-  min-height: 100%;
-  max-width: 100vw;
-}
+  html,
+  body {
+    min-height: 100%;
+    max-width: 100vw;
+  }
 
-body {
-  color: var(--foreground);
-  background:
-    radial-gradient(ellipse at 50% -25%, rgba(147, 205, 91, 0.08), transparent 55%),
-    var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  body {
+    min-height: 100svh;
+    color: var(--color-foreground);
+    background:
+      radial-gradient(ellipse at 50% -22%, rgb(147 205 91 / 11%), transparent 55%),
+      radial-gradient(ellipse at 100% 58%, rgb(79 111 63 / 7%), transparent 38%),
+      var(--color-background);
+    font-family:
+      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-button,
-input {
-  font: inherit;
-}
+  button,
+  input {
+    font: inherit;
+  }
 
-button {
-  color: inherit;
-}
+  button {
+    color: inherit;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 0.125rem solid var(--color-green);
+    outline-offset: 0.1875rem;
+  }
 
-::selection {
-  color: #0c0e0d;
-  background: var(--green);
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    color: var(--color-background);
+    background: var(--color-green);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

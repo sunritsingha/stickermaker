@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
-import styles from "./page.module.css";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_CLIP_SECONDS = 10;
@@ -19,6 +18,103 @@ const WEBP_ENCODING_PROFILES = [
   { fps: 8, quality: 35 },
   { fps: 6, quality: 25 },
 ];
+
+const styles = {
+  page: "mx-auto min-h-svh w-[calc(100%-3rem)] max-w-[73.75rem] py-7 max-[760px]:w-[calc(100%-2rem)] max-[760px]:py-5 max-[430px]:w-[calc(100%-1.5rem)]",
+  topbar: "flex items-center justify-between",
+  brand: "flex items-center gap-2.5 text-base font-bold tracking-[-0.0375em] max-[430px]:gap-2 max-[430px]:text-sm",
+  brandMark: "grid size-[2.125rem] shrink-0 place-items-center rounded-[0.6875rem] border border-green/45 bg-green text-[1.4375rem] font-black leading-none text-[#11170b] shadow-[0_0.3125rem_1.25rem_rgb(186_247_122_/_0.14)] max-[430px]:size-[1.875rem] max-[430px]:text-xl",
+  brandAccent: "text-green",
+  localBadge: "inline-flex items-center gap-2 rounded-full border border-[#303a32] bg-[rgb(18_24_19_/_0.72)] px-3 py-2 text-[0.6875rem] text-[#b2bdb3] max-[430px]:gap-1.5 max-[430px]:px-2 max-[430px]:text-[0.625rem]",
+  statusDot: "inline-block size-[0.4375rem] shrink-0 rounded-full bg-green shadow-[0_0_0.625rem_rgb(183_243_107_/_0.55)]",
+  hero: "mx-auto mt-[3.6875rem] mb-[2.375rem] max-w-[45rem] text-center max-[760px]:mt-12 max-[760px]:mb-7 max-[430px]:mt-10",
+  eyebrow: "mb-[1.125rem] inline-flex items-center gap-2 text-[0.625rem] font-extrabold tracking-[0.10625em] text-green uppercase",
+  soundIcon: "text-base",
+  heroTitle: "text-[clamp(2.875rem,6.4vw,4.5rem)] leading-[0.98] tracking-[-0.0625em] font-extrabold text-balance max-[760px]:tracking-[-0.0417em] max-[430px]:text-[clamp(2.5625rem,12vw,3.375rem)] max-[430px]:tracking-[-0.0417em]",
+  heroAccent: "text-green",
+  heroText: "mx-auto mt-5 max-w-[29.375rem] text-sm leading-[1.75] text-muted max-[430px]:max-w-[21.25rem] max-[430px]:text-[0.8125rem]",
+  studio: "grid grid-cols-[minmax(0,1.08fr)_minmax(21.25rem,0.92fr)] items-start gap-5 max-[760px]:grid-cols-1 max-[760px]:gap-4",
+  panel: "rounded-[1.3125rem] border border-[#2a342c] bg-linear-to-br from-[#151b16] to-[#0f1310] shadow-[0_1.125rem_3.4375rem_rgb(0_0_0_/_0.18)]",
+  editor: "p-[1.8125rem] max-[760px]:p-6 max-[430px]:p-4",
+  previewPanel: "sticky top-6 p-[1.375rem] max-[760px]:static max-[760px]:row-start-1 max-[760px]:p-6 max-[430px]:p-4",
+  sectionHeading: "flex items-center gap-[0.8125rem]",
+  sectionHeadingSecondary: "mt-[1.625rem] flex items-center gap-[0.8125rem] border-t border-[#364137]/70 pt-[1.375rem]",
+  step: "grid size-[2.125rem] shrink-0 place-items-center rounded-[0.6875rem] border border-[#394833] bg-linear-to-br from-[#1d2918] to-[#151d13] text-[0.625rem] font-extrabold text-green",
+  sectionTitle: "text-[0.9375rem] font-bold tracking-[-0.0125rem]",
+  sectionDescription: "mt-1 text-xs text-muted",
+  hiddenInput: "hidden",
+  dropzone: "mt-5 flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-[0.9375rem] border border-dashed border-[#465443] bg-[radial-gradient(ellipse_at_50%_0%,rgb(186_247_122_/_0.055),transparent_66%),#141a15] px-4 text-inherit transition duration-150 ease-out hover:border-green hover:bg-[#171e17] active:scale-[0.995]",
+  uploadIcon: "mb-1 grid size-[2.625rem] place-items-center rounded-[0.8125rem] border border-[#414f3e] bg-green/5 text-[1.4375rem] text-green",
+  dropTitle: "text-sm font-bold",
+  dropSub: "text-[0.6875rem] text-muted",
+  fileCard: "mt-5 flex items-center gap-[0.6875rem] rounded-[0.875rem] border border-border bg-[#151b16] p-[0.8125rem]",
+  fileIcon: "grid size-[2.1875rem] shrink-0 place-items-center rounded-[0.625rem] bg-[#222b1d] text-xs text-green",
+  audioFileIcon: "bg-[#211f36] text-lg text-[#a6a0ff]",
+  fileDetails: "flex min-w-0 flex-1 flex-col items-start gap-1",
+  fileName: "max-w-full truncate text-xs font-semibold",
+  fileMeta: "text-[0.6875rem] text-muted",
+  removeButton: "grid size-8 shrink-0 place-items-center rounded-[0.5625rem] border-0 bg-transparent text-[1.3125rem] text-[#9da69f] transition-colors hover:bg-[#281918] hover:text-danger",
+  audioPicker: "mt-4 flex w-full items-center gap-[0.6875rem] rounded-[0.875rem] border border-border bg-[#151b16] p-[0.8125rem] text-left transition-colors hover:border-[#53654c] hover:bg-[#192119] disabled:cursor-not-allowed disabled:opacity-55",
+  audioPickerIcon: "grid size-[2.1875rem] shrink-0 place-items-center rounded-[0.625rem] bg-[#222b1d] text-lg text-green",
+  audioPickerCopy: "flex min-w-0 flex-1 flex-col gap-1",
+  audioPickerTitle: "text-xs font-semibold",
+  audioPickerMeta: "text-[0.6875rem] text-muted",
+  optional: "text-[0.5rem] font-bold tracking-[0.1em] text-[#778078]",
+  trimSection: "mt-0",
+  trimControls: "mt-[1.1875rem] ms-[2.9375rem] max-[430px]:ms-0",
+  rangeLabel: "mt-3 flex items-center justify-between text-[0.6875rem] text-[#c3cbc5]",
+  rangeValue: "font-bold text-green",
+  range: "mt-2.5 h-1 w-full cursor-pointer accent-green disabled:cursor-wait",
+  rangeEnds: "mt-1.5 flex items-center justify-between text-[0.625rem] text-[#98a398]",
+  createButton: "mt-7 flex min-h-[3.375rem] w-full items-center justify-center gap-3 rounded-[0.8125rem] bg-green px-4 text-[0.8125rem] font-extrabold text-[#11170b] shadow-[0_0.5rem_1.5rem_rgb(186_247_122_/_0.12)] transition duration-150 hover:-translate-y-px hover:bg-[#c8ff85] hover:shadow-[0_0.6875rem_1.75rem_rgb(186_247_122_/_0.2)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+  spinner: "size-3.5 animate-spin rounded-full border-2 border-[#11170b]/25 border-t-[#11170b]",
+  progressWrap: "mt-3",
+  progressTrack: "h-1.5 overflow-hidden rounded-full bg-[#2a302b]",
+  progressBar: "h-full rounded-full bg-green transition-[width] duration-200",
+  progressText: "mt-2 flex items-center justify-between gap-2 text-[0.6875rem] text-muted",
+  errorMessage: "mt-3 rounded-[0.6875rem] border border-[#53302d] bg-[#211514] px-3 py-2.5 text-xs leading-[1.45] text-[#ffaaa1]",
+  previewTop: "flex items-center justify-between text-[0.625rem] font-extrabold tracking-[0.075em] text-[#a2ada3]",
+  previewDuration: "rounded-md bg-[#202b1b] px-2 py-1 text-[0.625rem] text-green tracking-normal",
+  previewStage: "relative mx-auto mt-5 grid aspect-square w-[min(100%,21.25rem)] place-items-center overflow-hidden rounded-[1.25rem] border border-[#303a32] bg-[#111411] shadow-[inset_0_0_0_1px_rgb(255_255_255_/_0.015),0_0.75rem_1.875rem_rgb(0_0_0_/_0.16)] [background-image:linear-gradient(45deg,#151916_25%,transparent_25%),linear-gradient(-45deg,#151916_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#151916_75%),linear-gradient(-45deg,transparent_75%,#151916_75%)] [background-position:0_0,0_0.4375rem,0.4375rem_-0.4375rem,-0.4375rem_0] [background-size:0.875rem_0.875rem] max-[760px]:w-[min(100%,22.5rem)]",
+  stickerPreview: "size-full object-cover",
+  previewPlaceholder: "flex flex-col items-center gap-3",
+  placeholderSticker: "grid size-[8.25rem] rotate-[-5deg] place-items-center rounded-[2.5rem] border-4 border-[#f1f3eb] bg-linear-to-br from-[#c0f581] to-[#6ea73d] text-[3.875rem] shadow-[0_1.125rem_2.75rem_rgb(132_197_76_/_0.22)]",
+  previewPlaceholderText: "text-[0.6875rem] text-[#a3aea4]",
+  previewSound: "absolute right-3 bottom-3 grid size-[1.875rem] place-items-center rounded-full border border-white/30 bg-[rgb(15_19_15_/_0.72)] text-[0.9375rem] text-white backdrop-blur-lg",
+  previewCaption: "mt-[1.0625rem] flex items-center gap-[0.5625rem]",
+  previewAvatar: "grid size-[1.8125rem] shrink-0 place-items-center rounded-full bg-[#9dd75d] text-[0.6875rem] font-extrabold text-[#202718]",
+  previewCaptionCopy: "min-w-0 flex-1",
+  previewCaptionTitle: "text-[0.6875rem] font-semibold",
+  previewCaptionMeta: "mt-[3px] text-[0.625rem] text-muted",
+  previewTime: "mt-0.5 self-start text-[0.625rem] text-muted",
+  previewTip: "mt-5 rounded-[0.875rem] border border-[#354332] bg-linear-to-br from-[#1b2518]/80 to-[#131912]/90",
+  tipCard: "flex gap-3 p-[0.9375rem]",
+  tipIcon: "text-base text-green",
+  tipText: "text-[0.6875rem] font-semibold",
+  tipDescription: "mt-1 text-[0.6875rem] leading-[1.45] text-[#b0bcae]",
+  outputPanel: "mt-5 rounded-[0.875rem] border border-[#354332] bg-linear-to-br from-[#1b2518]/80 to-[#131912]/90 p-[0.9375rem]",
+  outputHeader: "flex items-center gap-2.5",
+  successCheck: "grid size-[1.8125rem] shrink-0 place-items-center rounded-full bg-green text-xs font-black text-[#13200b]",
+  outputHeaderCopy: "flex flex-col gap-[3px]",
+  outputTitle: "text-[0.6875rem] font-semibold",
+  outputSubtitle: "text-[0.625rem] text-muted",
+  audioPreview: "mt-3 block h-[2.375rem] w-full accent-green",
+  audioNote: "mt-2 block text-[0.625rem] text-muted",
+  extensionDelivery: "mt-3",
+  extensionStatus: "text-[0.6875rem] leading-[1.45] text-[#a7b49f]",
+  downloadButton: "mt-[0.5625rem] flex w-full items-center justify-between rounded-[0.625rem] bg-green p-3 text-[0.6875rem] font-extrabold text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85] disabled:cursor-not-allowed disabled:opacity-55",
+  extensionButton: "justify-center",
+  sendSuccess: "mt-2 text-[0.6875rem] leading-[1.45] text-[#8ee6a1]",
+  extensionNote: "mt-2 block text-[0.625rem] text-[#a0aca1]",
+  outputFiles: "mt-3 flex items-center gap-2",
+  outputFile: "flex min-w-0 flex-1 flex-col items-start gap-1 rounded-[0.6875rem] border border-[#30392e] bg-[#1a2117] p-[0.6875rem] text-left transition hover:-translate-y-px hover:border-green hover:bg-[#20291b]",
+  outputFileType: "text-[0.5rem] font-extrabold tracking-[0.0875em] text-green",
+  outputFileName: "text-[0.6875rem] font-semibold",
+  outputFileSize: "text-[0.625rem] text-muted",
+  outputNote: "mt-2 text-[0.625rem] leading-normal text-[#a0aca1]",
+  footer: "mt-8 flex items-center justify-between text-[0.6875rem] text-[#98a398] max-[430px]:items-start max-[430px]:flex-col max-[430px]:gap-2.5",
+  footerMeta: "flex items-center gap-2",
+} as const;
 
 type StickerFiles = {
   webp: Blob;
@@ -517,7 +613,10 @@ export default function StickerStudio() {
           <span className={styles.soundIcon}>♫</span>
           SOUND STICKER STUDIO
         </div>
-        <h1>Make a sticker<br /><span>that says more.</span></h1>
+        <h1 className={styles.heroTitle}>
+          Make a sticker<br />
+          <span className={styles.heroAccent}>that says more.</span>
+        </h1>
         <p className={styles.heroText}>
           Turn a short video into a WhatsApp-ready animated sticker and Opus sound.
           Your media is processed in your browser.
@@ -525,12 +624,12 @@ export default function StickerStudio() {
       </section>
 
       <section className={styles.studio} aria-label="Sticker maker">
-        <div className={styles.editor}>
+        <div className={`${styles.panel} ${styles.editor}`}>
           <div className={styles.sectionHeading}>
             <span className={styles.step}>01</span>
             <div>
-              <h2>Add your clip</h2>
-              <p>Choose a video up to 100 MB</p>
+              <h2 className={styles.sectionTitle}>Add your clip</h2>
+              <p className={styles.sectionDescription}>Choose a video up to 100 MB</p>
             </div>
           </div>
 
@@ -555,8 +654,8 @@ export default function StickerStudio() {
             <div className={styles.fileCard}>
               <div className={styles.fileIcon}>▶</div>
               <div className={styles.fileDetails}>
-                <strong>{videoFile.name}</strong>
-                <span>
+                <strong className={styles.fileName}>{videoFile.name}</strong>
+                <span className={styles.fileMeta}>
                   {formatBytes(videoFile.size)}
                   {videoSeconds ? ` · ${videoSeconds.toFixed(1)} sec` : ""}
                 </span>
@@ -570,8 +669,8 @@ export default function StickerStudio() {
           <div className={styles.sectionHeadingSecondary}>
             <span className={styles.step}>02</span>
             <div>
-              <h2>Choose the sound</h2>
-              <p>Use the clip audio or add a separate track</p>
+              <h2 className={styles.sectionTitle}>Choose the sound</h2>
+              <p className={styles.sectionDescription}>Use the clip audio or add a separate track</p>
             </div>
           </div>
 
@@ -586,8 +685,8 @@ export default function StickerStudio() {
             <div className={styles.fileCard}>
               <div className={`${styles.fileIcon} ${styles.audioFileIcon}`}>♫</div>
               <div className={styles.fileDetails}>
-                <strong>{audioFile.name}</strong>
-                <span>{formatBytes(audioFile.size)} · Separate audio track</span>
+                <strong className={styles.fileName}>{audioFile.name}</strong>
+                <span className={styles.fileMeta}>{formatBytes(audioFile.size)} · Separate audio track</span>
               </div>
               <button className={styles.removeButton} onClick={removeAudio} type="button" aria-label="Remove audio">
                 ×
@@ -601,9 +700,9 @@ export default function StickerStudio() {
               disabled={!videoFile}
             >
               <span className={styles.audioPickerIcon}>♫</span>
-              <span>
-                <strong>Add a different audio file</strong>
-                <small>MP3, WAV, M4A, OGG, or Opus</small>
+              <span className={styles.audioPickerCopy}>
+                <strong className={styles.audioPickerTitle}>Add a different audio file</strong>
+                <small className={styles.audioPickerMeta}>MP3, WAV, M4A, OGG, or Opus</small>
               </span>
               <span className={styles.optional}>OPTIONAL</span>
             </button>
@@ -614,8 +713,8 @@ export default function StickerStudio() {
               <div className={styles.sectionHeadingSecondary}>
                 <span className={styles.step}>03</span>
                 <div>
-                  <h2>Trim your sticker</h2>
-                  <p>Sound stickers work best as short reactions</p>
+                <h2 className={styles.sectionTitle}>Trim your sticker</h2>
+                <p className={styles.sectionDescription}>Sound stickers work best as short reactions</p>
                 </div>
               </div>
               <div className={styles.trimControls}>
@@ -685,7 +784,7 @@ export default function StickerStudio() {
           {error && <p className={styles.errorMessage} role="alert">{error}</p>}
         </div>
 
-        <aside className={styles.previewPanel}>
+        <aside className={`${styles.panel} ${styles.previewPanel}`}>
           <div className={styles.previewTop}>
             <span>LIVE PREVIEW</span>
             {videoFile && <span className={styles.previewDuration}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>}
@@ -721,16 +820,16 @@ export default function StickerStudio() {
                 <div className={styles.placeholderSticker}>
                   <span>👀</span>
                 </div>
-                <p>Your sticker appears here</p>
+                <p className={styles.previewPlaceholderText}>Your sticker appears here</p>
               </div>
             )}
             {files && <span className={styles.previewSound}>♫</span>}
           </div>
           <div className={styles.previewCaption}>
             <span className={styles.previewAvatar}>S</span>
-            <div>
-              <strong>Sticker preview</strong>
-              <p>{files ? "Visual + sound assets ready" : "Your clip, cropped to a square"}</p>
+            <div className={styles.previewCaptionCopy}>
+              <strong className={styles.previewCaptionTitle}>Sticker preview</strong>
+              <p className={styles.previewCaptionMeta}>{files ? "Visual + sound assets ready" : "Your clip, cropped to a square"}</p>
             </div>
             <span className={styles.previewTime}>now</span>
           </div>
@@ -739,9 +838,9 @@ export default function StickerStudio() {
             <div className={styles.outputPanel}>
               <div className={styles.outputHeader}>
                 <span className={styles.successCheck}>✓</span>
-                <div>
-                  <strong>Ready to download</strong>
-                  <small>Visual sticker and sound track</small>
+                <div className={styles.outputHeaderCopy}>
+                  <strong className={styles.outputTitle}>Ready to download</strong>
+                  <small className={styles.outputSubtitle}>Visual sticker and sound track</small>
                 </div>
               </div>
               {audioUrl && (
@@ -753,7 +852,7 @@ export default function StickerStudio() {
                     src={audioUrl}
                     aria-label="Preview sticker audio"
                   />
-                  <small>MP3 browser preview · OGG Opus is the WhatsApp audio download</small>
+                  <small className={styles.audioNote}>MP3 browser preview · OGG Opus is the WhatsApp audio download</small>
                 </>
               )}
               <div className={styles.extensionDelivery}>
@@ -784,14 +883,14 @@ export default function StickerStudio() {
                     {sendStatus}
                   </p>
                 )}
-                <small>Sent only through the installed extension to Message Yourself.</small>
+                <small className={styles.extensionNote}>Sent only through the installed extension to Message Yourself.</small>
               </div>
               <div className={styles.outputFiles}>
-                <button type="button" onClick={() => saveBlob(files.webp, "sticker.webp")}>
-                  <span>WEBP</span><strong>Sticker</strong><small>{formatBytes(files.webp.size)}</small>
+                <button className={styles.outputFile} type="button" onClick={() => saveBlob(files.webp, "sticker.webp")}>
+                  <span className={styles.outputFileType}>WEBP</span><strong className={styles.outputFileName}>Sticker</strong><small className={styles.outputFileSize}>{formatBytes(files.webp.size)}</small>
                 </button>
-                <button type="button" onClick={() => saveBlob(files.ogg, "sticker.ogg")}>
-                  <span>OGG</span><strong>Audio</strong><small>{formatBytes(files.ogg.size)}</small>
+                <button className={styles.outputFile} type="button" onClick={() => saveBlob(files.ogg, "sticker.ogg")}>
+                  <span className={styles.outputFileType}>OGG</span><strong className={styles.outputFileName}>Audio</strong><small className={styles.outputFileSize}>{formatBytes(files.ogg.size)}</small>
                 </button>
               </div>
               <button
@@ -806,11 +905,11 @@ export default function StickerStudio() {
               </p>
             </div>
           ) : (
-            <div className={styles.tipCard}>
+            <div className={`${styles.previewTip} ${styles.tipCard}`}>
               <span className={styles.tipIcon}>✦</span>
               <div>
-                <strong>Keep it punchy</strong>
-                <p>Pick up to 10 seconds. The sound will be encoded as Opus audio.</p>
+                <strong className={styles.tipText}>Keep it punchy</strong>
+                <p className={styles.tipDescription}>Pick up to 10 seconds. The sound will be encoded as Opus audio.</p>
               </div>
             </div>
           )}
@@ -819,7 +918,7 @@ export default function StickerStudio() {
 
       <footer className={styles.footer}>
         <span>Made for expressive chats</span>
-        <span><span className={styles.statusDot} /> Media stays in your browser</span>
+        <span className={styles.footerMeta}><span className={styles.statusDot} /> Media stays in your browser</span>
       </footer>
     </main>
   );
