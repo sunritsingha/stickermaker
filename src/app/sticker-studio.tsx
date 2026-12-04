@@ -9,9 +9,13 @@ import Cropper, { type Area, type Point } from "react-easy-crop";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_CLIP_SECONDS = 10;
-const MAX_WEBP_BYTES = 480_000;
+const MAX_WEBP_BYTES = 500_000;
+const STICKER_FILE_NAME = "sticker";
+const EXTENSION_GUIDE_SEEN_KEY = "stickermaker-extension-guide-seen";
 const CORE_VERSION = "0.12.10";
 const WEBP_ENCODING_PROFILES = [
+  { fps: 18, quality: 75 },
+  { fps: 16, quality: 70 },
   { fps: 15, quality: 65 },
   { fps: 12, quality: 55 },
   { fps: 10, quality: 45 },
@@ -39,9 +43,6 @@ const styles = {
   sectionTitle: "text-[1.375rem] font-medium tracking-[-0.02em] max-[760px]:text-xl",
   subsectionTitle: "text-[0.9375rem] font-medium tracking-[-0.0125rem]",
   sectionDescription: "mt-1 text-[0.8125rem] text-muted",
-  stickerNameField: "mt-3 flex min-w-0 items-center gap-3",
-  stickerNameLabel: "shrink-0 text-[0.8125rem] font-medium text-[#c3cbc5]",
-  stickerNameInput: "h-10 min-w-0 max-w-56 flex-1 rounded-lg border border-border bg-[#171d18] px-3 text-sm text-foreground outline-none placeholder:text-muted focus-visible:border-green focus-visible:outline-2 focus-visible:outline-green/40 disabled:cursor-not-allowed disabled:opacity-55",
   mediaGrid: "mt-5 grid min-w-0 gap-6 md:grid-cols-2",
   mediaField: "flex min-w-0 flex-col",
   mediaContent: "mt-4 flex flex-col gap-2",
@@ -91,7 +92,7 @@ const styles = {
   tipIcon: "text-lg text-green",
   tipText: "text-sm font-medium",
   tipDescription: "mt-1 text-[0.8125rem] leading-relaxed text-muted",
-  outputPanel: "mt-4 rounded-xl border border-border bg-[#151a16] p-4",
+  outputPanel: "mt-4 rounded-xl border border-border bg-[#151a16] p-3",
   outputHeader: "flex items-center gap-3",
   successCheck: "grid size-[1.8125rem] shrink-0 place-items-center rounded-full bg-green text-xs font-black text-[#13200b]",
   outputHeaderCopy: "flex flex-col gap-1",
@@ -101,19 +102,38 @@ const styles = {
   audioNote: "mt-2 block text-[0.8125rem] leading-relaxed text-muted",
   extensionDelivery: "mt-3",
   extensionStatus: "text-[0.8125rem] leading-relaxed text-[#b4c0b1]",
-  downloadButton: "mt-2 flex min-h-12 w-full items-center justify-between rounded-lg bg-green px-4 text-sm font-medium text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85] disabled:cursor-not-allowed disabled:opacity-55",
+  downloadButton: "flex min-h-11 w-full items-center justify-between rounded-lg bg-green px-3 text-[0.8125rem] font-medium text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85] disabled:cursor-not-allowed disabled:opacity-55",
   extensionButton: "mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#53654c] bg-transparent px-4 text-sm font-medium text-green transition hover:border-green hover:bg-green/10 disabled:cursor-not-allowed disabled:opacity-55",
   sendSpinner: "size-3 animate-spin rounded-full border-2 border-green/25 border-t-green",
   sendSuccess: "mt-2 text-[0.8125rem] leading-relaxed text-[#8ee6a1]",
-  extensionNote: "mt-2 block text-[0.8125rem] leading-relaxed text-muted",
-  outputFiles: "mt-4 flex items-center gap-3 border-t border-border pt-4",
-  outputFile: "flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg border border-[#30392e] bg-[#1a2117] p-3 text-left transition hover:-translate-y-px hover:border-green hover:bg-[#20291b]",
+  outputActions: "mt-3 grid gap-2 min-[480px]:grid-cols-[minmax(0,1fr)_auto]",
+  editOutputButton: "min-h-11 rounded-lg border border-[#394833] px-3 text-[0.8125rem] font-medium text-muted transition hover:border-green/60 hover:text-green",
+  individualDownloads: "group mt-3 border-t border-border pt-3",
+  individualDownloadsSummary: "flex list-none cursor-pointer items-center justify-between gap-3 text-[0.8125rem] font-medium text-muted transition-colors hover:text-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/50 [&::-webkit-details-marker]:hidden",
+  outputFiles: "mt-2 grid grid-cols-2 gap-2",
+  outputFile: "flex min-w-0 flex-col items-start gap-1 rounded-lg border border-[#30392e] bg-[#1a2117] p-2.5 text-left transition hover:-translate-y-px hover:border-green hover:bg-[#20291b]",
   outputFileTop: "flex w-full items-center justify-between",
   outputFileArrow: "size-4 shrink-0 text-muted transition-transform group-hover:translate-y-0.5 group-hover:text-green",
   outputFileType: "text-[0.8125rem] font-medium text-green",
-  outputFileName: "text-sm font-medium",
+  outputFileName: "text-[0.8125rem] font-medium",
   outputFileSize: "text-[0.8125rem] text-muted",
-  outputNote: "mt-3 text-[0.8125rem] leading-relaxed text-muted",
+  outputNote: "mt-2 text-[0.75rem] leading-relaxed text-muted",
+  extensionHelpButton: "group fixed bottom-5 right-5 z-50 grid size-12 place-items-center rounded-full border border-green/50 bg-green text-xl font-semibold text-[#11170b] shadow-[0_0.75rem_2rem_rgb(0_0_0_/_35%)] transition hover:-translate-y-0.5 hover:bg-[#c8ff85] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-green",
+  extensionHelpTooltip: "pointer-events-none absolute right-[calc(100%+0.75rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+  extensionGuideDialog: "extension-guide-scrollbar fixed inset-0 m-auto max-h-[min(90svh,48rem)] w-[calc(100%-2rem)] max-w-[36rem] overflow-y-auto rounded-2xl border border-border bg-[#111711] p-0 text-foreground shadow-[0_1.5rem_4rem_rgb(0_0_0_/_55%)] backdrop:bg-black/70 backdrop:backdrop-blur-sm",
+  extensionGuideDialogContent: "p-5 sm:p-6",
+  extensionGuideDialogHeader: "flex items-start justify-between gap-4",
+  extensionGuideEyebrow: "text-[0.75rem] font-medium uppercase tracking-[0.12em] text-green",
+  extensionGuideDialogTitle: "mt-2 text-[1.375rem] font-medium tracking-[-0.025em]",
+  extensionGuideDialogDescription: "mt-2 max-w-[31rem] text-sm leading-relaxed text-muted",
+  extensionGuideClose: "grid size-10 shrink-0 place-items-center rounded-lg border border-border text-lg text-muted transition hover:border-green/60 hover:text-green",
+  extensionGuideDownload: "mt-4 flex min-h-12 w-full items-center justify-between rounded-lg bg-green px-4 text-sm font-medium text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85]",
+  extensionGuideSteps: "mt-5 grid gap-2.5",
+  extensionGuideStep: "flex gap-3 rounded-xl border border-border bg-[#171d18] p-3.5",
+  extensionGuideStepNumber: "grid size-7 shrink-0 place-items-center rounded-lg bg-green/10 text-xs font-semibold text-green",
+  extensionGuideStepText: "text-[0.8125rem] leading-relaxed text-muted",
+  extensionGuideStepTitle: "mb-0.5 block text-sm font-medium text-foreground",
+  extensionGuideNote: "mt-4 rounded-lg border border-[#394833] bg-[#1a2117] p-3 text-[0.75rem] leading-relaxed text-muted",
 } as const;
 
 type StickerFiles = {
@@ -176,22 +196,6 @@ function saveBlob(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function getSafeStickerName(value: string) {
-  const name = value
-    .normalize("NFKC")
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
-    .trim()
-    .replace(/[. ]+$/g, "")
-    .replace(/\.(webp|ogg|zip)$/i, "")
-    .trim()
-    .slice(0, 64)
-    .replace(/[. ]+$/g, "");
-  const safeName = name || "sticker";
-  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(safeName)
-    ? `${safeName}-sticker`
-    : safeName;
-}
-
 function isExtensionMessage(value: unknown): value is ExtensionMessage {
   return (
     typeof value === "object" &&
@@ -224,6 +228,7 @@ export default function StickerStudio() {
   const cropResetPendingRef = useRef(false);
   const sendRequestRef = useRef<string | null>(null);
   const sendTimeoutRef = useRef<number | null>(null);
+  const extensionGuideDialogRef = useRef<HTMLDialogElement>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -244,7 +249,6 @@ export default function StickerStudio() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [stickerName, setStickerName] = useState("sticker");
   const [extensionStatus, setExtensionStatus] = useState<
     "checking" | "connected" | "missing"
   >("checking");
@@ -261,6 +265,16 @@ export default function StickerStudio() {
     return () => {
       ffmpegRef.current?.terminate();
     };
+  }, []);
+
+  useEffect(() => {
+    if (window.localStorage.getItem(EXTENSION_GUIDE_SEEN_KEY)) return;
+
+    const dialog = extensionGuideDialogRef.current;
+    if (!dialog) return;
+
+    dialog.showModal();
+    window.localStorage.setItem(EXTENSION_GUIDE_SEEN_KEY, "true");
   }, []);
 
   useEffect(() => {
@@ -427,16 +441,43 @@ export default function StickerStudio() {
     });
   }
 
+  function seekCropPreview(time: number) {
+    const video = cropperVideoRef.current;
+    if (!video || !Number.isFinite(time)) return;
+
+    const duration = Number.isFinite(video.duration) ? video.duration : time;
+    const nextTime = Math.max(0, Math.min(time, duration));
+    video.pause();
+    if (Math.abs(video.currentTime - nextTime) > 0.001) {
+      video.currentTime = nextTime;
+    }
+  }
+
+  function handleClipStartChange(event: ChangeEvent<HTMLInputElement>) {
+    const nextStart = Number(event.target.value);
+    setClipStart(nextStart);
+    seekCropPreview(nextStart);
+    clearGeneratedOutput();
+  }
+
+  function handleClipLengthChange(event: ChangeEvent<HTMLInputElement>) {
+    const nextLength = Number(event.target.value);
+    const nextMaxStart = Math.max(0, videoSeconds - Math.min(nextLength, maxClipLength));
+    const nextStart = Math.min(clipStart, nextMaxStart);
+
+    setClipLength(nextLength);
+    if (nextStart !== clipStart) {
+      setClipStart(nextStart);
+      seekCropPreview(nextStart);
+    }
+    clearGeneratedOutput();
+  }
+
   function clearGeneratedOutput() {
     setFiles(null);
     setOutputUrl(null);
     setAudioUrl(null);
     setSendStatus("");
-  }
-
-  function handleStickerNameChange(event: ChangeEvent<HTMLInputElement>) {
-    setStickerName(event.target.value);
-    if (files) clearGeneratedOutput();
   }
 
   function handleCropInteractionStart() {
@@ -639,7 +680,7 @@ export default function StickerStudio() {
     setAudioUrl(null);
 
     try {
-      const safeStickerName = getSafeStickerName(stickerName);
+      const stickerFileName = STICKER_FILE_NAME;
       const cropFilter = getSquareCropFilter(
         croppedAreaPixels,
         videoDimensions.width,
@@ -650,11 +691,20 @@ export default function StickerStudio() {
       const audioName = audioFile ? `sound${extensionFor(audioFile)}` : inputName;
       const duration = Math.min(clipLength, maxClipLength);
       const start = Math.min(clipStart, maxStart);
+      const filesToClean = new Set([
+        inputName,
+        audioName,
+        "sticker.webp",
+        "sticker.ogg",
+        "preview.mp3",
+      ]);
       const progressListener = ({ progress: current }: { progress: number }) => {
         setProgress(Math.max(0, Math.min(100, Math.round(current * 100))));
       };
 
       ffmpeg.on("progress", progressListener);
+      let generatedFiles: StickerFiles | null = null;
+      let generatedPreview: Blob | null = null;
       try {
         setStatus("Preparing your video…");
         await ffmpeg.writeFile(inputName, new Uint8Array(await videoFile.arrayBuffer()));
@@ -663,6 +713,7 @@ export default function StickerStudio() {
         }
 
         let stickerSize = 0;
+        let webpData: Uint8Array | null = null;
         for (const profile of WEBP_ENCODING_PROFILES) {
           setStatus(
             `Encoding animated WebP (${profile.fps} fps, quality ${profile.quality})…`,
@@ -684,7 +735,7 @@ export default function StickerStudio() {
             "-q:v",
             String(profile.quality),
             "-compression_level",
-            "4",
+            "5",
             "-preset",
             "picture",
             "sticker.webp",
@@ -697,13 +748,17 @@ export default function StickerStudio() {
           if (typeof encodedSticker === "string") {
             throw new Error("FFmpeg returned an unexpected WebP output format.");
           }
+          webpData = encodedSticker;
           stickerSize = encodedSticker.length;
           if (stickerSize <= MAX_WEBP_BYTES) break;
         }
         if (stickerSize > MAX_WEBP_BYTES) {
           throw new Error(
-            "This clip could not be compressed below 480 KB. Try a shorter clip or one with less motion.",
+            "This clip could not be compressed within 500 KB. Try a shorter clip or one with less motion.",
           );
+        }
+        if (!webpData) {
+          throw new Error("FFmpeg did not return an animated WebP sticker.");
         }
 
         setStatus("Encoding the Ogg Opus audio…");
@@ -737,73 +792,87 @@ export default function StickerStudio() {
           );
         }
 
-        setStatus("Preparing browser audio preview…");
-        const previewExit = await ffmpeg.exec([
-          "-ss",
-          start.toFixed(2),
-          "-t",
-          duration.toFixed(2),
-          "-i",
-          audioName,
-          "-vn",
-          "-ac",
-          "1",
-          "-ar",
-          "44100",
-          "-c:a",
-          "libmp3lame",
-          "-b:a",
-          "96k",
-          "-f",
-          "mp3",
-          "preview.mp3",
-        ]);
-        if (previewExit !== 0) {
-          throw new Error("FFmpeg could not prepare the browser audio preview.");
-        }
-
-        const webpData = await ffmpeg.readFile("sticker.webp");
         const oggData = await ffmpeg.readFile("sticker.ogg");
-        const previewData = await ffmpeg.readFile("preview.mp3");
-        if (
-          typeof webpData === "string" ||
-          typeof oggData === "string" ||
-          typeof previewData === "string"
-        ) {
+        if (typeof oggData === "string") {
           throw new Error("FFmpeg returned an unexpected output format.");
         }
 
         const webpBytes = new Uint8Array(webpData.length);
         const oggBytes = new Uint8Array(oggData.length);
-        const previewBytes = new Uint8Array(previewData.length);
         webpBytes.set(webpData);
         oggBytes.set(oggData);
-        previewBytes.set(previewData);
         const webp = new Blob([webpBytes.buffer], { type: "image/webp" });
         const ogg = new Blob([oggBytes.buffer], { type: "audio/ogg; codecs=opus" });
-        const preview = new Blob([previewBytes.buffer], { type: "audio/mpeg" });
+        let preview = ogg;
+        const audio = document.createElement("audio");
+        if (audio.canPlayType('audio/ogg; codecs="opus"') === "") {
+          setStatus("Preparing browser audio preview…");
+          const previewExit = await ffmpeg.exec([
+            "-ss",
+            start.toFixed(2),
+            "-t",
+            duration.toFixed(2),
+            "-i",
+            audioName,
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "44100",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "96k",
+            "-f",
+            "mp3",
+            "preview.mp3",
+          ]);
+          if (previewExit !== 0) {
+            throw new Error("FFmpeg could not prepare the browser audio preview.");
+          }
+
+          const previewData = await ffmpeg.readFile("preview.mp3");
+          if (typeof previewData === "string") {
+            throw new Error("FFmpeg returned an unexpected browser audio preview format.");
+          }
+          const previewBytes = new Uint8Array(previewData.length);
+          previewBytes.set(previewData);
+          preview = new Blob([previewBytes.buffer], { type: "audio/mpeg" });
+        }
+        generatedPreview = preview;
         const zip = new JSZip();
-        zip.file(`${safeStickerName}.webp`, webp);
-        zip.file(`${safeStickerName}.ogg`, ogg);
+        zip.file(        `${stickerFileName}.webp`, webp);
+        zip.file(        `${stickerFileName}.ogg`, ogg);
         zip.file(
           "README.txt",
           "Sound sticker assets\n\n" +
-            `${safeStickerName}.webp is the visual sticker. ${safeStickerName}.ogg is its Opus audio track.\n` +
+            `${stickerFileName}.webp is the visual sticker. ${stickerFileName}.ogg is its Opus audio track.\n` +
             "WhatsApp links these as a sound sticker when sent through a compatible sound-sticker flow.\n" +
-            "The animated WebP is kept below 480 KB for WhatsApp compatibility.\n" +
+            "The 500 KB limit applies only to the animated WebP; it does not cap the audio file.\n" +
             "This ZIP contains the paired assets; it is not itself a WhatsApp-importable sticker pack.\n",
         );
         const zipBlob = await zip.generateAsync({ type: "blob" });
 
-        setFiles({ stickerName: safeStickerName, webp, ogg, zip: zipBlob });
-        setOutputUrl(URL.createObjectURL(webp));
-        setAudioUrl(URL.createObjectURL(preview));
-        setProgress(100);
-        setStatus("Your sticker assets are ready.");
-        window.setTimeout(() => scrollToStep("send"), 100);
+        generatedFiles = { stickerName: stickerFileName, webp, ogg, zip: zipBlob };
       } finally {
         ffmpeg.off("progress", progressListener);
+        const files = await ffmpeg.listDir(".");
+        for (const file of files) {
+          if (!file.isDir && filesToClean.has(file.name)) {
+            await ffmpeg.deleteFile(file.name);
+          }
+        }
       }
+
+      if (!generatedFiles || !generatedPreview) {
+        throw new Error("FFmpeg did not return the sticker files.");
+      }
+      setFiles(generatedFiles);
+      setOutputUrl(URL.createObjectURL(generatedFiles.webp));
+      setAudioUrl(URL.createObjectURL(generatedPreview));
+      setProgress(100);
+      setStatus("Your sticker assets are ready.");
+      window.setTimeout(() => scrollToStep("send"), 100);
     } catch (caught) {
       setStatus("");
       setError(getErrorMessage(caught));
@@ -827,6 +896,25 @@ export default function StickerStudio() {
           Turn a video up to 10 seconds long into an animated sticker with Opus audio.
         </p>
       </section>
+
+      <button
+        className={styles.extensionHelpButton}
+        type="button"
+        aria-label="How to use Sticker Lab"
+        aria-haspopup="dialog"
+        aria-controls="extension-guide-dialog"
+        aria-describedby="extension-guide-tooltip"
+        onClick={() => extensionGuideDialogRef.current?.showModal()}
+      >
+        <span aria-hidden="true">?</span>
+        <span
+          className={styles.extensionHelpTooltip}
+          id="extension-guide-tooltip"
+          role="tooltip"
+        >
+          How to use
+        </span>
+      </button>
 
       <nav className={styles.workflowNav} aria-label="Sticker workflow">
         <button
@@ -1083,18 +1171,18 @@ export default function StickerStudio() {
           <div className={styles.trimControls}>
             <label className={styles.rangeLabel} htmlFor="clip-start">
               <span>Start time</span>
-              <span className={styles.rangeValue}>{clipStart.toFixed(1)}s</span>
+              <span className={styles.rangeValue}>{Math.min(clipStart, maxStart).toFixed(2)}s</span>
             </label>
             <input
               id="clip-start"
               className={styles.range}
               type="range"
               min="0"
-              max={maxStart.toFixed(1)}
-              step="0.1"
-              value={Math.min(clipStart, maxStart)}
-              onChange={(event) => setClipStart(Number(event.target.value))}
-              disabled={!videoSeconds}
+              max={maxStart.toFixed(2)}
+              step="0.01"
+              value={Math.min(clipStart, maxStart).toFixed(2)}
+              onChange={handleClipStartChange}
+              disabled={busy || !videoSeconds}
             />
             <label className={styles.rangeLabel} htmlFor="clip-length">
               <span>Duration</span>
@@ -1108,7 +1196,8 @@ export default function StickerStudio() {
               max={maxClipLength.toFixed(1)}
               step="0.5"
               value={Math.min(clipLength, maxClipLength)}
-              onChange={(event) => setClipLength(Number(event.target.value))}
+              onChange={handleClipLengthChange}
+              disabled={busy || !videoSeconds}
             />
             <div className={styles.rangeEnds}><span>1 sec</span><span>Max 10 sec</span></div>
           </div>
@@ -1158,20 +1247,6 @@ export default function StickerStudio() {
               <p className={styles.sectionDescription}>Preview, send to WhatsApp, or download the files</p>
             </div>
           </div>
-          <div className={styles.stickerNameField}>
-            <label className={styles.stickerNameLabel} htmlFor="sticker-name">Sticker name</label>
-            <input
-              id="sticker-name"
-              className={styles.stickerNameInput}
-              type="text"
-              maxLength={64}
-              value={stickerName}
-              onChange={handleStickerNameChange}
-              disabled={busy}
-              aria-describedby="sticker-name-help"
-            />
-            <span className="sr-only" id="sticker-name-help">Used for the exported filenames.</span>
-          </div>
           <div className={styles.previewTop}>
             <span>{outputUrl ? "Sticker preview" : "Your finished sticker"}</span>
             <span className={styles.previewDuration}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>
@@ -1216,7 +1291,7 @@ export default function StickerStudio() {
                     src={audioUrl}
                     aria-label="Preview sticker audio"
                   />
-                  <small className={styles.audioNote}>MP3 browser preview · OGG Opus is the WhatsApp audio download</small>
+                  <small className={styles.audioNote}>Preview of the sticker audio track</small>
                 </>
               )}
               <div className={styles.extensionDelivery}>
@@ -1249,59 +1324,71 @@ export default function StickerStudio() {
                     {sendStatus}
                   </p>
                 )}
-                <small className={styles.extensionNote}>Sent only through the installed extension to Message Yourself.</small>
               </div>
-              <div className={styles.outputFiles}>
+              <div className={styles.outputActions}>
                 <button
-                  className={`${styles.outputFile} group`}
+                  className={styles.downloadButton}
                   type="button"
-                  aria-label={`Download ${files.stickerName} animated WebP sticker`}
-                  onClick={() => saveBlob(files.webp, `${files.stickerName}.webp`)}
+                  onClick={() => saveBlob(files.zip, `${files.stickerName}.zip`)}
                 >
-                  <span className={styles.outputFileTop}>
-                    <span className={styles.outputFileType}>WEBP</span>
-                    <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                      <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-                    </svg>
-                  </span>
-                  <strong className={styles.outputFileName}>Sticker</strong>
-                  <small className={styles.outputFileSize}>{formatBytes(files.webp.size)}</small>
+                  Download paired files (.zip) <span aria-hidden="true">↓</span>
                 </button>
                 <button
-                  className={`${styles.outputFile} group`}
+                  className={styles.editOutputButton}
                   type="button"
-                  aria-label={`Download ${files.stickerName} Ogg Opus audio`}
-                  onClick={() => saveBlob(files.ogg, `${files.stickerName}.ogg`)}
+                  onClick={() => {
+                    clearGeneratedOutput();
+                    scrollToStep("create");
+                  }}
                 >
-                  <span className={styles.outputFileTop}>
-                    <span className={styles.outputFileType}>OGG</span>
-                    <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                      <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-                    </svg>
-                  </span>
-                  <strong className={styles.outputFileName}>Audio</strong>
-                  <small className={styles.outputFileSize}>{formatBytes(files.ogg.size)}</small>
+                  Edit crop &amp; timing
                 </button>
               </div>
-              <button
-                className={styles.downloadButton}
-                type="button"
-                onClick={() => saveBlob(files.zip, `${files.stickerName}.zip`)}
-              >
-                Download both files <span aria-hidden="true">↓</span>
-              </button>
-              <button
-                className={styles.cropReset}
-                type="button"
-                onClick={() => {
-                  clearGeneratedOutput();
-                  scrollToStep("create");
-                }}
-              >
-                Edit crop and timing
-              </button>
+              <details className={styles.individualDownloads}>
+                <summary className={styles.individualDownloadsSummary}>
+                  <span>Separate files</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    WEBP + OGG
+                    <svg aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none">
+                      <path d="m4 6 4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                    </svg>
+                  </span>
+                </summary>
+                <div className={styles.outputFiles}>
+                  <button
+                    className={`${styles.outputFile} group`}
+                    type="button"
+                    aria-label={`Download ${files.stickerName} animated WebP sticker`}
+                    onClick={() => saveBlob(files.webp, `${files.stickerName}.webp`)}
+                  >
+                    <span className={styles.outputFileTop}>
+                      <span className={styles.outputFileType}>WEBP</span>
+                      <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                        <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                      </svg>
+                    </span>
+                    <strong className={styles.outputFileName}>Sticker</strong>
+                    <small className={styles.outputFileSize}>{formatBytes(files.webp.size)}</small>
+                  </button>
+                  <button
+                    className={`${styles.outputFile} group`}
+                    type="button"
+                    aria-label={`Download ${files.stickerName} Ogg Opus audio`}
+                    onClick={() => saveBlob(files.ogg, `${files.stickerName}.ogg`)}
+                  >
+                    <span className={styles.outputFileTop}>
+                      <span className={styles.outputFileType}>OGG</span>
+                      <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                        <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                      </svg>
+                    </span>
+                    <strong className={styles.outputFileName}>Audio</strong>
+                    <small className={styles.outputFileSize}>{formatBytes(files.ogg.size)}</small>
+                  </button>
+                </div>
+              </details>
               <p className={styles.outputNote}>
-                Animated WebP is kept under 480 KB. WhatsApp pairs these files when sent through a compatible sound-sticker flow.
+                The 500 KB limit applies to the animated WebP only; it does not cap audio.
               </p>
             </div>
           ) : (
@@ -1315,6 +1402,97 @@ export default function StickerStudio() {
           )}
         </section>}
       </section>
+
+      <dialog
+        ref={extensionGuideDialogRef}
+        id="extension-guide-dialog"
+        className={styles.extensionGuideDialog}
+        aria-labelledby="extension-guide-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.currentTarget.close();
+          }
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className={styles.extensionGuideDialogContent}>
+          <div className={styles.extensionGuideDialogHeader}>
+            <div>
+              <p className={styles.extensionGuideEyebrow}>One-time setup</p>
+              <h2 className={styles.extensionGuideDialogTitle} id="extension-guide-title">
+                Install the WhatsApp sender
+              </h2>
+              <p className={styles.extensionGuideDialogDescription}>
+                Load the Chrome extension once. Then use Sticker Lab to send your finished sticker to yourself.
+              </p>
+            </div>
+            <button
+              className={styles.extensionGuideClose}
+              type="button"
+              onClick={() => extensionGuideDialogRef.current?.close()}
+              aria-label="Close extension setup guide"
+            >
+              <svg aria-hidden="true" className="size-4" viewBox="0 0 16 16" fill="none">
+                <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+              </svg>
+            </button>
+          </div>
+
+          <a
+            className={styles.extensionGuideDownload}
+            href="https://files.catbox.moe/5b01pq.zip"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Download extension ZIP <span aria-hidden="true">↗</span>
+          </a>
+
+          <ol className={styles.extensionGuideSteps}>
+            <li className={styles.extensionGuideStep}>
+              <span className={styles.extensionGuideStepNumber}>1</span>
+              <p className={styles.extensionGuideStepText}>
+                <strong className={styles.extensionGuideStepTitle}>Download and extract.</strong>
+                Unzip the download into a folder you plan to keep.
+              </p>
+            </li>
+            <li className={styles.extensionGuideStep}>
+              <span className={styles.extensionGuideStepNumber}>2</span>
+              <p className={styles.extensionGuideStepText}>
+                <strong className={styles.extensionGuideStepTitle}>Open Chrome extensions.</strong>
+                Enter <code className="rounded bg-surface-raised px-1.5 py-0.5 text-foreground">chrome://extensions</code> in Chrome and turn on Developer mode.
+              </p>
+            </li>
+            <li className={styles.extensionGuideStep}>
+              <span className={styles.extensionGuideStepNumber}>3</span>
+              <p className={styles.extensionGuideStepText}>
+                <strong className={styles.extensionGuideStepTitle}>Load the unpacked extension.</strong>
+                Click <strong className="font-medium text-foreground">Load unpacked</strong> and choose the extracted folder containing <code className="rounded bg-surface-raised px-1.5 py-0.5 text-foreground">manifest.json</code>.
+              </p>
+            </li>
+            <li className={styles.extensionGuideStep}>
+              <span className={styles.extensionGuideStepNumber}>4</span>
+              <p className={styles.extensionGuideStepText}>
+                <strong className={styles.extensionGuideStepTitle}>Connect WhatsApp Web.</strong>
+                Sign in at WhatsApp Web, then refresh Sticker Lab.
+              </p>
+            </li>
+            <li className={styles.extensionGuideStep}>
+              <span className={styles.extensionGuideStepNumber}>5</span>
+              <p className={styles.extensionGuideStepText}>
+                <strong className={styles.extensionGuideStepTitle}>Send your sticker.</strong>
+                Create a sticker and select <strong className="font-medium text-foreground">Send to my WhatsApp</strong>. The extension sends it to your Message Yourself chat.
+              </p>
+            </li>
+          </ol>
+
+          <p className={styles.extensionGuideNote}>
+            Keep the extracted extension folder in the same location. Moving or deleting it can disable the unpacked extension.
+          </p>
+        </div>
+      </dialog>
 
     </main>
   );

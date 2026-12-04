@@ -22,17 +22,23 @@ audio files are processed locally in the browser and are not uploaded.
 4. Create the sticker and download the animated WebP and Ogg Opus files
    separately or together as a ZIP.
 
-Animated WebP output is adaptively compressed to stay below 480 KB, under
-WhatsApp's documented 500 KB animated-sticker limit.
+Animated WebP output is adaptively compressed not to exceed 500 KB. This limit
+applies only to the animated sticker; it does not cap the Ogg Opus audio.
 
 The browser preview uses MP3 for compatibility with browsers that cannot play
 Opus OGG. The downloaded audio remains Opus OGG for the WhatsApp sticker.
 
-To send directly to your own WhatsApp, load the `whatsapp-audio-sticker-sender`
-extension as unpacked in Chrome, open and sign in to WhatsApp Web, then refresh
-Sticker Lab. The site passes the paired WebP and OGG to the extension only after
-you click **Send to my WhatsApp**; no sticker-delivery server is used. The
-extension sends the sticker to your “Message Yourself” chat.
+## Install the Chrome sender extension
 
-The ZIP is a container for the two paired assets, not an importable WhatsApp
-sticker pack.
+[Download the WhatsApp sender extension ZIP](https://files.catbox.moe/5b01pq.zip),
+then extract it to a folder you plan to keep. In Chrome, open
+`chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and
+select the extracted folder containing `manifest.json`.
+
+Open and sign in to WhatsApp Web, then refresh Sticker Lab. After creating a
+sticker, click **Send to my WhatsApp** to send it to your “Message Yourself”
+chat. The site passes the paired WebP and OGG to the extension only after you
+click the button; no sticker-delivery server is used.
+
+The sticker asset ZIP is a container for the two paired files, not an
+importable WhatsApp sticker pack.
