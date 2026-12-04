@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sticker Lab
 
-## Getting Started
+A browser-based WhatsApp sound-sticker asset creator built with Next.js, React,
+and FFmpeg WebAssembly.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). On the first conversion,
+the app downloads the FFmpeg WebAssembly core from jsDelivr. Selected video and
+audio files are processed locally in the browser and are not uploaded.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Create sticker assets
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Select a video containing the visual clip.
+2. Keep its original audio or optionally select a separate sound file.
+3. Choose the start time and a duration of up to 10 seconds.
+4. Create the sticker and download the animated WebP and Ogg Opus files
+   separately or together as a ZIP.
 
-## Learn More
+Animated WebP output is adaptively compressed to stay below 480 KB, under
+WhatsApp's documented 500 KB animated-sticker limit.
 
-To learn more about Next.js, take a look at the following resources:
+The browser preview uses MP3 for compatibility with browsers that cannot play
+Opus OGG. The downloaded audio remains Opus OGG for the WhatsApp sticker.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To send directly to your own WhatsApp, load the `whatsapp-audio-sticker-sender`
+extension as unpacked in Chrome, open and sign in to WhatsApp Web, then refresh
+Sticker Lab. The site passes the paired WebP and OGG to the extension only after
+you click **Send to my WhatsApp**; no sticker-delivery server is used. The
+extension sends the sticker to your “Message Yourself” chat.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The ZIP is a container for the two paired assets, not an importable WhatsApp
+sticker pack.
