@@ -2,10 +2,10 @@
 
 import JSZip from "jszip";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
+import Cropper, { type Area, type Point } from "react-easy-crop";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_CLIP_SECONDS = 10;
@@ -20,109 +20,131 @@ const WEBP_ENCODING_PROFILES = [
 ];
 
 const styles = {
-  page: "mx-auto min-h-svh w-[calc(100%-3rem)] max-w-[73.75rem] py-7 max-[760px]:w-[calc(100%-2rem)] max-[760px]:py-5 max-[430px]:w-[calc(100%-1.5rem)]",
-  topbar: "flex items-center justify-between",
-  brand: "flex items-center gap-2.5 text-base font-bold tracking-[-0.0375em] max-[430px]:gap-2 max-[430px]:text-sm",
-  brandMark: "grid size-[2.125rem] shrink-0 place-items-center rounded-[0.6875rem] border border-green/45 bg-green text-[1.4375rem] font-black leading-none text-[#11170b] shadow-[0_0.3125rem_1.25rem_rgb(186_247_122_/_0.14)] max-[430px]:size-[1.875rem] max-[430px]:text-xl",
-  brandAccent: "text-green",
-  localBadge: "inline-flex items-center gap-2 rounded-full border border-[#303a32] bg-[rgb(18_24_19_/_0.72)] px-3 py-2 text-[0.6875rem] text-[#b2bdb3] max-[430px]:gap-1.5 max-[430px]:px-2 max-[430px]:text-[0.625rem]",
-  statusDot: "inline-block size-[0.4375rem] shrink-0 rounded-full bg-green shadow-[0_0_0.625rem_rgb(183_243_107_/_0.55)]",
-  hero: "mx-auto mt-[3.6875rem] mb-[2.375rem] max-w-[45rem] text-center max-[760px]:mt-12 max-[760px]:mb-7 max-[430px]:mt-10",
-  eyebrow: "mb-[1.125rem] inline-flex items-center gap-2 text-[0.625rem] font-extrabold tracking-[0.10625em] text-green uppercase",
+  page: "mx-auto w-[calc(100%-10rem)] max-w-[68rem] py-7 max-[1023px]:mx-0 max-[1023px]:ml-4 max-[1023px]:mr-16 max-[1023px]:w-auto max-[1023px]:py-5",
+  hero: "mx-auto mb-8 max-w-[50rem] text-center max-[760px]:mb-6",
+  eyebrow: "mb-4 inline-flex items-center gap-2 text-[0.8125rem] font-medium text-green",
   soundIcon: "text-base",
-  heroTitle: "text-[clamp(2.875rem,6.4vw,4.5rem)] leading-[0.98] tracking-[-0.0625em] font-extrabold text-balance max-[760px]:tracking-[-0.0417em] max-[430px]:text-[clamp(2.5625rem,12vw,3.375rem)] max-[430px]:tracking-[-0.0417em]",
+  heroTitle: "text-[clamp(2.75rem,5vw,4rem)] leading-[1.02] tracking-[-0.045em] font-medium text-balance max-[760px]:tracking-[-0.035em] max-[430px]:text-[clamp(2rem,8.5vw,2.25rem)]",
   heroAccent: "text-green",
-  heroText: "mx-auto mt-5 max-w-[29.375rem] text-sm leading-[1.75] text-muted max-[430px]:max-w-[21.25rem] max-[430px]:text-[0.8125rem]",
-  studio: "grid grid-cols-[minmax(0,1.08fr)_minmax(21.25rem,0.92fr)] items-start gap-5 max-[760px]:grid-cols-1 max-[760px]:gap-4",
-  panel: "rounded-[1.3125rem] border border-[#2a342c] bg-linear-to-br from-[#151b16] to-[#0f1310] shadow-[0_1.125rem_3.4375rem_rgb(0_0_0_/_0.18)]",
-  editor: "p-[1.8125rem] max-[760px]:p-6 max-[430px]:p-4",
-  previewPanel: "sticky top-6 p-[1.375rem] max-[760px]:static max-[760px]:row-start-1 max-[760px]:p-6 max-[430px]:p-4",
-  sectionHeading: "flex items-center gap-[0.8125rem]",
-  sectionHeadingSecondary: "mt-[1.625rem] flex items-center gap-[0.8125rem] border-t border-[#364137]/70 pt-[1.375rem]",
-  step: "grid size-[2.125rem] shrink-0 place-items-center rounded-[0.6875rem] border border-[#394833] bg-linear-to-br from-[#1d2918] to-[#151d13] text-[0.625rem] font-extrabold text-green",
-  sectionTitle: "text-[0.9375rem] font-bold tracking-[-0.0125rem]",
-  sectionDescription: "mt-1 text-xs text-muted",
+  heroText: "mx-auto mt-6 max-w-[34rem] text-base leading-[1.7] text-muted max-[430px]:max-w-[21.25rem] max-[430px]:text-sm",
+  studio: "grid min-w-0 gap-6 lg:grid-cols-2",
+  panel: "rounded-[1.375rem] border border-border bg-surface shadow-[0_1rem_3rem_rgb(0_0_0_/_0.16)]",
+  editor: "min-w-0 scroll-mt-6 p-6 max-[760px]:p-5 max-[430px]:p-4",
+  workflowNav: "fixed right-5 top-1/2 z-50 flex -translate-y-1/2 flex-col gap-1 rounded-full border border-border bg-surface/90 p-1.5 shadow-[0_0.75rem_2rem_rgb(0_0_0_/_0.28)] backdrop-blur-lg max-[1023px]:right-2",
+  workflowDot: "grid size-11 place-items-center rounded-full transition-colors hover:bg-surface-raised focus-visible:outline-offset-2",
+  workflowDotMarker: "size-2.5 rounded-full bg-muted transition-all",
+  workflowDotActive: "bg-green shadow-[0_0_0_4px_rgb(193_241_123_/_14%)]",
+  sectionHeading: "flex items-center gap-3",
+  sectionHeadingSecondary: "mt-4 flex items-center gap-3",
+  sectionTitle: "text-[1.375rem] font-medium tracking-[-0.02em] max-[760px]:text-xl",
+  subsectionTitle: "text-[0.9375rem] font-medium tracking-[-0.0125rem]",
+  sectionDescription: "mt-1 text-[0.8125rem] text-muted",
+  stickerNameField: "mt-3 flex min-w-0 items-center gap-3",
+  stickerNameLabel: "shrink-0 text-[0.8125rem] font-medium text-[#c3cbc5]",
+  stickerNameInput: "h-10 min-w-0 max-w-56 flex-1 rounded-lg border border-border bg-[#171d18] px-3 text-sm text-foreground outline-none placeholder:text-muted focus-visible:border-green focus-visible:outline-2 focus-visible:outline-green/40 disabled:cursor-not-allowed disabled:opacity-55",
+  mediaGrid: "mt-5 grid min-w-0 gap-6 md:grid-cols-2",
+  mediaField: "flex min-w-0 flex-col",
+  mediaContent: "mt-4 flex flex-col gap-2",
   hiddenInput: "hidden",
-  dropzone: "mt-5 flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-[0.9375rem] border border-dashed border-[#465443] bg-[radial-gradient(ellipse_at_50%_0%,rgb(186_247_122_/_0.055),transparent_66%),#141a15] px-4 text-inherit transition duration-150 ease-out hover:border-green hover:bg-[#171e17] active:scale-[0.995]",
-  uploadIcon: "mb-1 grid size-[2.625rem] place-items-center rounded-[0.8125rem] border border-[#414f3e] bg-green/5 text-[1.4375rem] text-green",
-  dropTitle: "text-sm font-bold",
-  dropSub: "text-[0.6875rem] text-muted",
-  fileCard: "mt-5 flex items-center gap-[0.6875rem] rounded-[0.875rem] border border-border bg-[#151b16] p-[0.8125rem]",
-  fileIcon: "grid size-[2.1875rem] shrink-0 place-items-center rounded-[0.625rem] bg-[#222b1d] text-xs text-green",
-  audioFileIcon: "bg-[#211f36] text-lg text-[#a6a0ff]",
+  dropzone: "flex min-h-[4.375rem] w-full flex-row items-center justify-start gap-3 rounded-xl border border-dashed border-[#465443] bg-[#151a16] px-3 text-left text-inherit transition duration-150 ease-out hover:border-green hover:bg-[#192019] active:scale-[0.995]",
+  uploadIcon: "grid size-10 shrink-0 place-items-center rounded-lg border border-green/20 bg-green/10 text-xl text-green",
+  dropTitle: "text-sm font-medium",
+  dropSub: "text-[0.8125rem] text-muted",
+  fileCard: "flex min-h-[4.375rem] items-center gap-3 rounded-xl border border-border bg-[#171d18] p-3",
+  fileIcon: "grid size-10 shrink-0 place-items-center rounded-lg bg-[#26301f] text-sm text-green",
+  audioFileIcon: "bg-[#26301f] text-lg text-green",
   fileDetails: "flex min-w-0 flex-1 flex-col items-start gap-1",
-  fileName: "max-w-full truncate text-xs font-semibold",
-  fileMeta: "text-[0.6875rem] text-muted",
-  removeButton: "grid size-8 shrink-0 place-items-center rounded-[0.5625rem] border-0 bg-transparent text-[1.3125rem] text-[#9da69f] transition-colors hover:bg-[#281918] hover:text-danger",
-  audioPicker: "mt-4 flex w-full items-center gap-[0.6875rem] rounded-[0.875rem] border border-border bg-[#151b16] p-[0.8125rem] text-left transition-colors hover:border-[#53654c] hover:bg-[#192119] disabled:cursor-not-allowed disabled:opacity-55",
-  audioPickerIcon: "grid size-[2.1875rem] shrink-0 place-items-center rounded-[0.625rem] bg-[#222b1d] text-lg text-green",
+  fileName: "max-w-full truncate text-sm font-medium",
+  fileMeta: "max-w-full truncate text-[0.8125rem] text-muted",
+  removeButton: "grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-[1.375rem] text-muted transition-colors hover:bg-[#281918] hover:text-danger",
+  audioPicker: "flex min-h-[4.375rem] w-full items-center gap-3 rounded-xl border border-border bg-[#171d18] p-2.5 text-left transition-colors hover:border-[#53654c] hover:bg-[#1b231c] disabled:cursor-not-allowed disabled:opacity-55",
+  audioPickerIcon: "grid size-9 shrink-0 place-items-center rounded-lg bg-[#26301f] text-lg text-green",
   audioPickerCopy: "flex min-w-0 flex-1 flex-col gap-1",
-  audioPickerTitle: "text-xs font-semibold",
-  audioPickerMeta: "text-[0.6875rem] text-muted",
-  optional: "text-[0.5rem] font-bold tracking-[0.1em] text-[#778078]",
-  trimSection: "mt-0",
-  trimControls: "mt-[1.1875rem] ms-[2.9375rem] max-[430px]:ms-0",
-  rangeLabel: "mt-3 flex items-center justify-between text-[0.6875rem] text-[#c3cbc5]",
-  rangeValue: "font-bold text-green",
-  range: "mt-2.5 h-1 w-full cursor-pointer accent-green disabled:cursor-wait",
-  rangeEnds: "mt-1.5 flex items-center justify-between text-[0.625rem] text-[#98a398]",
-  createButton: "mt-7 flex min-h-[3.375rem] w-full items-center justify-center gap-3 rounded-[0.8125rem] bg-green px-4 text-[0.8125rem] font-extrabold text-[#11170b] shadow-[0_0.5rem_1.5rem_rgb(186_247_122_/_0.12)] transition duration-150 hover:-translate-y-px hover:bg-[#c8ff85] hover:shadow-[0_0.6875rem_1.75rem_rgb(186_247_122_/_0.2)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+  audioPickerTitle: "text-sm font-medium",
+  audioPickerMeta: "text-[0.8125rem] text-muted",
+  mediaContinue: "min-h-11 rounded-lg border border-[#394833] bg-[#1a2117] px-3 text-[0.8125rem] font-medium text-muted transition hover:border-green/60 hover:text-green",
+  trimControls: "mt-4",
+  rangeLabel: "mt-3 flex items-center justify-between text-[0.8125rem] text-[#c3cbc5]",
+  rangeValue: "font-medium text-green",
+  range: "mt-3 h-11 w-full cursor-pointer accent-green disabled:cursor-wait",
+  rangeEnds: "mt-2 flex items-center justify-between text-[0.8125rem] text-muted",
+  createButton: "mt-4 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-green px-4 text-base font-medium text-[#11170b] transition-transform duration-150 hover:-translate-y-px hover:bg-[#c8ff85] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50",
   spinner: "size-3.5 animate-spin rounded-full border-2 border-[#11170b]/25 border-t-[#11170b]",
   progressWrap: "mt-3",
   progressTrack: "h-1.5 overflow-hidden rounded-full bg-[#2a302b]",
   progressBar: "h-full rounded-full bg-green transition-[width] duration-200",
-  progressText: "mt-2 flex items-center justify-between gap-2 text-[0.6875rem] text-muted",
-  errorMessage: "mt-3 rounded-[0.6875rem] border border-[#53302d] bg-[#211514] px-3 py-2.5 text-xs leading-[1.45] text-[#ffaaa1]",
-  previewTop: "flex items-center justify-between text-[0.625rem] font-extrabold tracking-[0.075em] text-[#a2ada3]",
-  previewDuration: "rounded-md bg-[#202b1b] px-2 py-1 text-[0.625rem] text-green tracking-normal",
-  previewStage: "relative mx-auto mt-5 grid aspect-square w-[min(100%,21.25rem)] place-items-center overflow-hidden rounded-[1.25rem] border border-[#303a32] bg-[#111411] shadow-[inset_0_0_0_1px_rgb(255_255_255_/_0.015),0_0.75rem_1.875rem_rgb(0_0_0_/_0.16)] [background-image:linear-gradient(45deg,#151916_25%,transparent_25%),linear-gradient(-45deg,#151916_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#151916_75%),linear-gradient(-45deg,transparent_75%,#151916_75%)] [background-position:0_0,0_0.4375rem,0.4375rem_-0.4375rem,-0.4375rem_0] [background-size:0.875rem_0.875rem] max-[760px]:w-[min(100%,22.5rem)]",
+  progressText: "mt-2 flex items-center justify-between gap-2 text-[0.8125rem] text-muted",
+  errorMessage: "mt-3 rounded-[0.6875rem] border border-[#53302d] bg-[#211514] px-3 py-3 text-sm leading-relaxed text-[#ffaaa1]",
+  previewTop: "flex items-center justify-between text-[0.8125rem] font-medium text-muted",
+  previewDuration: "rounded-md bg-[#26301f] px-2.5 py-1 text-[0.8125rem] font-medium text-green",
+  previewStage: "relative mx-auto mt-4 grid aspect-square min-w-0 w-[min(100%,18rem)] place-items-center overflow-hidden rounded-3xl border border-border bg-[#111411] [background-image:linear-gradient(45deg,#151916_25%,transparent_25%),linear-gradient(-45deg,#151916_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#151916_75%),linear-gradient(-45deg,transparent_75%,#151916_75%)] [background-position:0_0,0_0.5rem,0.5rem_-0.5rem,-0.5rem_0] [background-size:1rem_1rem]",
+  cropPreviewStage: "bg-[#111411] [background-image:none]",
+  cropViewport: "relative max-w-full overflow-hidden",
   stickerPreview: "size-full object-cover",
+  cropControls: "mt-3 flex justify-start",
+  cropReset: "min-h-11 rounded-lg border border-[#394833] bg-[#1a2117] px-3 text-[0.8125rem] font-medium text-muted transition-[border-color] hover:border-green/60 disabled:cursor-not-allowed disabled:opacity-50",
   previewPlaceholder: "flex flex-col items-center gap-3",
-  placeholderSticker: "grid size-[8.25rem] rotate-[-5deg] place-items-center rounded-[2.5rem] border-4 border-[#f1f3eb] bg-linear-to-br from-[#c0f581] to-[#6ea73d] text-[3.875rem] shadow-[0_1.125rem_2.75rem_rgb(132_197_76_/_0.22)]",
-  previewPlaceholderText: "text-[0.6875rem] text-[#a3aea4]",
-  previewSound: "absolute right-3 bottom-3 grid size-[1.875rem] place-items-center rounded-full border border-white/30 bg-[rgb(15_19_15_/_0.72)] text-[0.9375rem] text-white backdrop-blur-lg",
-  previewCaption: "mt-[1.0625rem] flex items-center gap-[0.5625rem]",
-  previewAvatar: "grid size-[1.8125rem] shrink-0 place-items-center rounded-full bg-[#9dd75d] text-[0.6875rem] font-extrabold text-[#202718]",
-  previewCaptionCopy: "min-w-0 flex-1",
-  previewCaptionTitle: "text-[0.6875rem] font-semibold",
-  previewCaptionMeta: "mt-[3px] text-[0.625rem] text-muted",
-  previewTime: "mt-0.5 self-start text-[0.625rem] text-muted",
-  previewTip: "mt-5 rounded-[0.875rem] border border-[#354332] bg-linear-to-br from-[#1b2518]/80 to-[#131912]/90",
-  tipCard: "flex gap-3 p-[0.9375rem]",
-  tipIcon: "text-base text-green",
-  tipText: "text-[0.6875rem] font-semibold",
-  tipDescription: "mt-1 text-[0.6875rem] leading-[1.45] text-[#b0bcae]",
-  outputPanel: "mt-5 rounded-[0.875rem] border border-[#354332] bg-linear-to-br from-[#1b2518]/80 to-[#131912]/90 p-[0.9375rem]",
-  outputHeader: "flex items-center gap-2.5",
+  placeholderSticker: "grid size-[8.25rem] place-items-center rounded-[2.5rem] border-4 border-[#f1f3eb] bg-linear-to-br from-[#c0f581] to-[#6ea73d] text-[3.875rem] shadow-[0_1.125rem_2.75rem_rgb(132_197_76_/_0.22)]",
+  previewPlaceholderText: "max-w-[18rem] text-center text-[0.8125rem] leading-relaxed text-muted",
+  previewTip: "mt-6 rounded-xl border border-border bg-[#151a16]",
+  tipCard: "flex gap-3 p-4",
+  tipIcon: "text-lg text-green",
+  tipText: "text-sm font-medium",
+  tipDescription: "mt-1 text-[0.8125rem] leading-relaxed text-muted",
+  outputPanel: "mt-4 rounded-xl border border-border bg-[#151a16] p-4",
+  outputHeader: "flex items-center gap-3",
   successCheck: "grid size-[1.8125rem] shrink-0 place-items-center rounded-full bg-green text-xs font-black text-[#13200b]",
-  outputHeaderCopy: "flex flex-col gap-[3px]",
-  outputTitle: "text-[0.6875rem] font-semibold",
-  outputSubtitle: "text-[0.625rem] text-muted",
+  outputHeaderCopy: "flex flex-col gap-1",
+  outputTitle: "text-sm font-medium",
+  outputSubtitle: "text-[0.8125rem] text-muted",
   audioPreview: "mt-3 block h-[2.375rem] w-full accent-green",
-  audioNote: "mt-2 block text-[0.625rem] text-muted",
+  audioNote: "mt-2 block text-[0.8125rem] leading-relaxed text-muted",
   extensionDelivery: "mt-3",
-  extensionStatus: "text-[0.6875rem] leading-[1.45] text-[#a7b49f]",
-  downloadButton: "mt-[0.5625rem] flex w-full items-center justify-between rounded-[0.625rem] bg-green p-3 text-[0.6875rem] font-extrabold text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85] disabled:cursor-not-allowed disabled:opacity-55",
-  extensionButton: "justify-center",
-  sendSuccess: "mt-2 text-[0.6875rem] leading-[1.45] text-[#8ee6a1]",
-  extensionNote: "mt-2 block text-[0.625rem] text-[#a0aca1]",
-  outputFiles: "mt-3 flex items-center gap-2",
-  outputFile: "flex min-w-0 flex-1 flex-col items-start gap-1 rounded-[0.6875rem] border border-[#30392e] bg-[#1a2117] p-[0.6875rem] text-left transition hover:-translate-y-px hover:border-green hover:bg-[#20291b]",
-  outputFileType: "text-[0.5rem] font-extrabold tracking-[0.0875em] text-green",
-  outputFileName: "text-[0.6875rem] font-semibold",
-  outputFileSize: "text-[0.625rem] text-muted",
-  outputNote: "mt-2 text-[0.625rem] leading-normal text-[#a0aca1]",
-  footer: "mt-8 flex items-center justify-between text-[0.6875rem] text-[#98a398] max-[430px]:items-start max-[430px]:flex-col max-[430px]:gap-2.5",
-  footerMeta: "flex items-center gap-2",
+  extensionStatus: "text-[0.8125rem] leading-relaxed text-[#b4c0b1]",
+  downloadButton: "mt-2 flex min-h-12 w-full items-center justify-between rounded-lg bg-green px-4 text-sm font-medium text-[#17200f] transition hover:-translate-y-px hover:bg-[#c8ff85] disabled:cursor-not-allowed disabled:opacity-55",
+  extensionButton: "mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#53654c] bg-transparent px-4 text-sm font-medium text-green transition hover:border-green hover:bg-green/10 disabled:cursor-not-allowed disabled:opacity-55",
+  sendSpinner: "size-3 animate-spin rounded-full border-2 border-green/25 border-t-green",
+  sendSuccess: "mt-2 text-[0.8125rem] leading-relaxed text-[#8ee6a1]",
+  extensionNote: "mt-2 block text-[0.8125rem] leading-relaxed text-muted",
+  outputFiles: "mt-4 flex items-center gap-3 border-t border-border pt-4",
+  outputFile: "flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg border border-[#30392e] bg-[#1a2117] p-3 text-left transition hover:-translate-y-px hover:border-green hover:bg-[#20291b]",
+  outputFileTop: "flex w-full items-center justify-between",
+  outputFileArrow: "size-4 shrink-0 text-muted transition-transform group-hover:translate-y-0.5 group-hover:text-green",
+  outputFileType: "text-[0.8125rem] font-medium text-green",
+  outputFileName: "text-sm font-medium",
+  outputFileSize: "text-[0.8125rem] text-muted",
+  outputNote: "mt-3 text-[0.8125rem] leading-relaxed text-muted",
 } as const;
 
 type StickerFiles = {
+  stickerName: string;
   webp: Blob;
   ogg: Blob;
   zip: Blob;
 };
 
+type WorkflowStep = "upload" | "create" | "send";
+
 type ExtensionMessage = Record<string, unknown> & { type: string };
+
+function getSquareCropFilter(area: Area, sourceWidth: number, sourceHeight: number) {
+  const width = Math.floor(sourceWidth);
+  const height = Math.floor(sourceHeight);
+  const size = Math.floor(Math.min(area.width, area.height, width, height));
+
+  if (
+    !Number.isFinite(size) ||
+    size < 1 ||
+    !Number.isFinite(area.x) ||
+    !Number.isFinite(area.y)
+  ) {
+    throw new Error("The video crop is not ready. Reposition the frame and try again.");
+  }
+
+  const x = Math.max(0, Math.min(Math.round(area.x), width - size));
+  const y = Math.max(0, Math.min(Math.round(area.y), height - size));
+  return `crop=${size}:${size}:${x}:${y},scale=512:512:flags=lanczos,setsar=1`;
+}
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -154,6 +176,22 @@ function saveBlob(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function getSafeStickerName(value: string) {
+  const name = value
+    .normalize("NFKC")
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
+    .trim()
+    .replace(/[. ]+$/g, "")
+    .replace(/\.(webp|ogg|zip)$/i, "")
+    .trim()
+    .slice(0, 64)
+    .replace(/[. ]+$/g, "");
+  const safeName = name || "sticker";
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(safeName)
+    ? `${safeName}-sticker`
+    : safeName;
+}
+
 function isExtensionMessage(value: unknown): value is ExtensionMessage {
   return (
     typeof value === "object" &&
@@ -177,6 +215,13 @@ export default function StickerStudio() {
   const ffmpegRef = useRef<FFmpeg | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+  const cropperVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewStageRef = useRef<HTMLDivElement>(null);
+  const uploadStepRef = useRef<HTMLElement>(null);
+  const audioFieldRef = useRef<HTMLDivElement>(null);
+  const createStepRef = useRef<HTMLElement>(null);
+  const sendStepRef = useRef<HTMLElement>(null);
+  const cropResetPendingRef = useRef(false);
   const sendRequestRef = useRef<string | null>(null);
   const sendTimeoutRef = useRef<number | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -185,6 +230,13 @@ export default function StickerStudio() {
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [videoSeconds, setVideoSeconds] = useState(0);
+  const [videoDimensions, setVideoDimensions] = useState({ width: 0, height: 0 });
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  const [cropInteractionActive, setCropInteractionActive] = useState(false);
+  const [previewStageSize, setPreviewStageSize] = useState(288);
+  const [activeStep, setActiveStep] = useState<WorkflowStep>("upload");
   const [clipStart, setClipStart] = useState(0);
   const [clipLength, setClipLength] = useState(5);
   const [files, setFiles] = useState<StickerFiles | null>(null);
@@ -192,6 +244,7 @@ export default function StickerStudio() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [stickerName, setStickerName] = useState("sticker");
   const [extensionStatus, setExtensionStatus] = useState<
     "checking" | "connected" | "missing"
   >("checking");
@@ -221,6 +274,60 @@ export default function StickerStudio() {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
     };
   }, [audioUrl]);
+
+  useEffect(() => {
+    const stage = previewStageRef.current;
+    if (!stage) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      const size = Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height));
+      if (size > 0) setPreviewStageSize(size);
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [videoUrl]);
+
+  useEffect(() => {
+    const steps = [uploadStepRef.current, createStepRef.current, sendStepRef.current]
+      .filter((step): step is HTMLElement => step !== null);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visibleEntries = entries.filter((entry) => entry.isIntersecting);
+        const activeBandTop = window.innerHeight * 0.3;
+        const activeBandBottom = window.innerHeight * 0.55;
+        const visibleSteps = new Set(steps
+          .filter((step) => {
+            const bounds = step.getBoundingClientRect();
+            return bounds.top < activeBandBottom && bounds.bottom > activeBandTop;
+          })
+          .map((step) => step.getAttribute("data-workflow-step")));
+        if (
+          window.matchMedia("(min-width: 1024px)").matches &&
+          visibleSteps.has("create") &&
+          visibleSteps.has("send")
+        ) {
+          setActiveStep((current) => current === "send" ? current : "create");
+          return;
+        }
+
+        const visibleStep = visibleEntries
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+          ?.target.getAttribute("data-workflow-step");
+        if (
+          visibleStep === "upload" ||
+          visibleStep === "create" ||
+          visibleStep === "send"
+        ) {
+          setActiveStep(visibleStep);
+        }
+      },
+      { rootMargin: "-30% 0px -45% 0px", threshold: [0.1, 0.3, 0.6] },
+    );
+    steps.forEach((step) => {
+      if (step) observer.observe(step);
+    });
+    return () => observer.disconnect();
+  }, [videoUrl]);
 
   useEffect(() => {
     let handshakeTimeout: number | null = null;
@@ -281,6 +388,87 @@ export default function StickerStudio() {
     Math.min(MAX_CLIP_SECONDS, videoSeconds || MAX_CLIP_SECONDS),
   );
   const maxStart = Math.max(0, videoSeconds - Math.min(clipLength, maxClipLength));
+  const cropReady = videoDimensions.width > 0 && videoDimensions.height > 0;
+  const cropViewportScale = cropReady
+    ? Math.min(
+        1,
+        previewStageSize / videoDimensions.width,
+        previewStageSize / videoDimensions.height,
+      )
+    : 1;
+  const cropViewportSize = cropReady
+    ? {
+        width: videoDimensions.width * cropViewportScale,
+        height: videoDimensions.height * cropViewportScale,
+      }
+    : { width: previewStageSize, height: previewStageSize };
+
+  function scrollToStep(step: WorkflowStep) {
+    setActiveStep(step);
+    const target = {
+      upload: uploadStepRef.current,
+      create: createStepRef.current,
+      send: sendStepRef.current,
+    }[step];
+    target?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+  }
+
+  function scrollToAudioField() {
+    audioFieldRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "center",
+    });
+  }
+
+  function clearGeneratedOutput() {
+    setFiles(null);
+    setOutputUrl(null);
+    setAudioUrl(null);
+    setSendStatus("");
+  }
+
+  function handleStickerNameChange(event: ChangeEvent<HTMLInputElement>) {
+    setStickerName(event.target.value);
+    if (files) clearGeneratedOutput();
+  }
+
+  function handleCropInteractionStart() {
+    setCropInteractionActive(true);
+    clearGeneratedOutput();
+  }
+
+  function handleCropInteractionEnd() {
+    setCropInteractionActive(false);
+  }
+
+  function handleCropAreaChange(_area: Area, areaPixels: Area) {
+    if (!cropResetPendingRef.current) return;
+    cropResetPendingRef.current = false;
+    setCroppedAreaPixels(areaPixels);
+    setCropInteractionActive(false);
+  }
+
+  function handleCropComplete(_area: Area, areaPixels: Area) {
+    cropResetPendingRef.current = false;
+    setCroppedAreaPixels(areaPixels);
+    setCropInteractionActive(false);
+  }
+
+  function resetCrop() {
+    if (crop.x === 0 && crop.y === 0 && zoom === 1) return;
+    cropResetPendingRef.current = true;
+    setCropInteractionActive(true);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    clearGeneratedOutput();
+  }
 
   async function sendToWhatsApp() {
     if (!files || extensionStatus !== "connected") return;
@@ -346,10 +534,20 @@ export default function StickerStudio() {
     setVideoUrl(URL.createObjectURL(file));
     setVideoFile(file);
     setVideoSeconds(0);
+    setVideoDimensions({ width: 0, height: 0 });
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+    setCropInteractionActive(false);
+    cropResetPendingRef.current = false;
     setClipStart(0);
     setClipLength(5);
     setOutputUrl(null);
     setAudioUrl(null);
+    window.setTimeout(() => {
+      if (audioFile) scrollToStep("create");
+      else scrollToAudioField();
+    }, 0);
   }
 
   function chooseAudio(event: ChangeEvent<HTMLInputElement>) {
@@ -373,17 +571,25 @@ export default function StickerStudio() {
     setAudioFile(file);
     setAudioUrl(null);
     setOutputUrl(null);
+    window.setTimeout(() => scrollToStep("create"), 0);
   }
 
   function removeVideo() {
     setVideoUrl(null);
     setVideoFile(null);
     setVideoSeconds(0);
+    setVideoDimensions({ width: 0, height: 0 });
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+    setCropInteractionActive(false);
+    cropResetPendingRef.current = false;
     setClipStart(0);
     setFiles(null);
     setAudioUrl(null);
     setOutputUrl(null);
     if (videoInputRef.current) videoInputRef.current.value = "";
+    window.setTimeout(() => scrollToStep("upload"), 0);
   }
 
   function removeAudio() {
@@ -419,6 +625,10 @@ export default function StickerStudio() {
       setError("Choose a video first.");
       return;
     }
+    if (!cropReady || !croppedAreaPixels) {
+      setError("Wait for the video crop preview to finish loading.");
+      return;
+    }
 
     setBusy(true);
     setError("");
@@ -429,6 +639,12 @@ export default function StickerStudio() {
     setAudioUrl(null);
 
     try {
+      const safeStickerName = getSafeStickerName(stickerName);
+      const cropFilter = getSquareCropFilter(
+        croppedAreaPixels,
+        videoDimensions.width,
+        videoDimensions.height,
+      );
       const ffmpeg = await getFFmpeg();
       const inputName = `source${extensionFor(videoFile)}`;
       const audioName = audioFile ? `sound${extensionFor(audioFile)}` : inputName;
@@ -459,7 +675,7 @@ export default function StickerStudio() {
             "-i",
             inputName,
             "-vf",
-            `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512,setsar=1`,
+            `fps=${profile.fps},${cropFilter}`,
             "-an",
             "-c:v",
             "libwebp_anim",
@@ -567,23 +783,24 @@ export default function StickerStudio() {
         const ogg = new Blob([oggBytes.buffer], { type: "audio/ogg; codecs=opus" });
         const preview = new Blob([previewBytes.buffer], { type: "audio/mpeg" });
         const zip = new JSZip();
-        zip.file("sticker.webp", webp);
-        zip.file("sticker.ogg", ogg);
+        zip.file(`${safeStickerName}.webp`, webp);
+        zip.file(`${safeStickerName}.ogg`, ogg);
         zip.file(
           "README.txt",
           "Sound sticker assets\n\n" +
-            "sticker.webp is the visual sticker. sticker.ogg is its Opus audio track.\n" +
+            `${safeStickerName}.webp is the visual sticker. ${safeStickerName}.ogg is its Opus audio track.\n` +
             "WhatsApp links these as a sound sticker when sent through a compatible sound-sticker flow.\n" +
             "The animated WebP is kept below 480 KB for WhatsApp compatibility.\n" +
             "This ZIP contains the paired assets; it is not itself a WhatsApp-importable sticker pack.\n",
         );
         const zipBlob = await zip.generateAsync({ type: "blob" });
 
-        setFiles({ webp, ogg, zip: zipBlob });
+        setFiles({ stickerName: safeStickerName, webp, ogg, zip: zipBlob });
         setOutputUrl(URL.createObjectURL(webp));
         setAudioUrl(URL.createObjectURL(preview));
         setProgress(100);
         setStatus("Your sticker assets are ready.");
+        window.setTimeout(() => scrollToStep("send"), 100);
       } finally {
         ffmpeg.off("progress", progressListener);
       }
@@ -597,166 +814,310 @@ export default function StickerStudio() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.topbar}>
-        <Link className={styles.brand} href="/" aria-label="Sticker Lab home">
-          <span className={styles.brandMark}>s</span>
-          <span>sticker<span className={styles.brandAccent}>lab</span></span>
-        </Link>
-        <div className={styles.localBadge}>
-          <span className={styles.statusDot} />
-          Files stay on your device
-        </div>
-      </header>
-
       <section className={styles.hero}>
         <div className={styles.eyebrow}>
           <span className={styles.soundIcon}>♫</span>
-          SOUND STICKER STUDIO
+          Sound sticker studio
         </div>
         <h1 className={styles.heroTitle}>
-          Make a sticker<br />
-          <span className={styles.heroAccent}>that says more.</span>
+          WhatsApp sound<br />
+          <span className={styles.heroAccent}>stickers from video</span>
         </h1>
         <p className={styles.heroText}>
-          Turn a short video into a WhatsApp-ready animated sticker and Opus sound.
-          Your media is processed in your browser.
+          Turn a video up to 10 seconds long into an animated sticker with Opus audio.
         </p>
       </section>
 
+      <nav className={styles.workflowNav} aria-label="Sticker workflow">
+        <button
+          className={styles.workflowDot}
+          type="button"
+          title="Upload video"
+          aria-label="Go to upload video"
+          aria-current={activeStep === "upload" ? "step" : undefined}
+          onClick={() => scrollToStep("upload")}
+        >
+          <span className={`${styles.workflowDotMarker} ${activeStep === "upload" ? styles.workflowDotActive : ""}`} />
+        </button>
+        {videoUrl && (
+          <>
+            <button
+              className={styles.workflowDot}
+              type="button"
+              title="Crop and create"
+              aria-label="Go to crop and create"
+              aria-current={activeStep === "create" ? "step" : undefined}
+              onClick={() => scrollToStep("create")}
+            >
+              <span className={`${styles.workflowDotMarker} ${activeStep === "create" ? styles.workflowDotActive : ""}`} />
+            </button>
+            <button
+              className={styles.workflowDot}
+              type="button"
+              title="Send sticker"
+              aria-label="Go to send sticker"
+              aria-current={activeStep === "send" ? "step" : undefined}
+              onClick={() => scrollToStep("send")}
+            >
+              <span className={`${styles.workflowDotMarker} ${activeStep === "send" ? styles.workflowDotActive : ""}`} />
+            </button>
+          </>
+        )}
+      </nav>
+
       <section className={styles.studio} aria-label="Sticker maker">
-        <div className={`${styles.panel} ${styles.editor}`}>
-          <div className={styles.sectionHeading}>
-            <span className={styles.step}>01</span>
-            <div>
-              <h2 className={styles.sectionTitle}>Add your clip</h2>
-              <p className={styles.sectionDescription}>Choose a video up to 100 MB</p>
-            </div>
+        <section
+          ref={uploadStepRef}
+          id="workflow-upload"
+          data-workflow-step="upload"
+          className={`${styles.panel} ${styles.editor} lg:col-span-2`}
+        >
+          <div>
+            <h2 className={styles.sectionTitle}>Video and sound</h2>
+            <p className={styles.sectionDescription}>Choose a video and its optional audio track</p>
           </div>
 
-          <input
-            ref={videoInputRef}
-            className={styles.hiddenInput}
-            type="file"
-            accept="video/*"
-            onChange={chooseVideo}
-          />
-          {!videoFile ? (
-            <button
-              className={styles.dropzone}
-              onClick={() => videoInputRef.current?.click()}
-              type="button"
-            >
-              <span className={styles.uploadIcon} aria-hidden="true">↑</span>
-              <span className={styles.dropTitle}>Drop a video here</span>
-              <span className={styles.dropSub}>or browse files · MP4, MOV, WebM</span>
-            </button>
-          ) : (
-            <div className={styles.fileCard}>
-              <div className={styles.fileIcon}>▶</div>
-              <div className={styles.fileDetails}>
-                <strong className={styles.fileName}>{videoFile.name}</strong>
-                <span className={styles.fileMeta}>
-                  {formatBytes(videoFile.size)}
-                  {videoSeconds ? ` · ${videoSeconds.toFixed(1)} sec` : ""}
-                </span>
+          <div className={styles.mediaGrid}>
+            <div className={styles.mediaField}>
+              <h3 className={styles.subsectionTitle}>Video clip</h3>
+              <p className={styles.sectionDescription}>MP4, MOV, or WebM, up to 100 MB</p>
+              <input
+                ref={videoInputRef}
+                className={styles.hiddenInput}
+                type="file"
+                accept="video/*"
+                onChange={chooseVideo}
+              />
+              <div className={styles.mediaContent}>
+                {!videoFile ? (
+                  <button
+                    className={styles.dropzone}
+                    onClick={() => videoInputRef.current?.click()}
+                    type="button"
+                  >
+                    <span className={styles.uploadIcon} aria-hidden="true">↑</span>
+                    <span className={styles.audioPickerCopy}>
+                      <strong className={styles.dropTitle}>Choose a video file</strong>
+                      <small className={styles.dropSub}>MP4, MOV, or WebM</small>
+                    </span>
+                  </button>
+                ) : (
+                  <div className={styles.fileCard}>
+                    <div className={styles.fileIcon}>▶</div>
+                    <div className={styles.fileDetails}>
+                      <strong className={styles.fileName}>{videoFile.name}</strong>
+                      <span className={styles.fileMeta}>
+                        {formatBytes(videoFile.size)}
+                        {videoSeconds ? ` · ${videoSeconds.toFixed(1)} sec` : ""}
+                      </span>
+                    </div>
+                    <button
+                      className={styles.removeButton}
+                      onClick={removeVideo}
+                      type="button"
+                      aria-label="Remove video"
+                    >
+                      <svg aria-hidden="true" className="size-4" viewBox="0 0 16 16" fill="none">
+                        <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
               </div>
-              <button className={styles.removeButton} onClick={removeVideo} type="button" aria-label="Remove video">
-                ×
-              </button>
             </div>
-          )}
+
+            <div ref={audioFieldRef} className={styles.mediaField}>
+              <h3 className={styles.subsectionTitle}>Audio track</h3>
+              <p className={styles.sectionDescription}>Use clip audio or add a separate track</p>
+              <input
+                ref={audioInputRef}
+                className={styles.hiddenInput}
+                type="file"
+                accept="audio/*,.opus"
+                onChange={chooseAudio}
+              />
+              <div className={styles.mediaContent}>
+                {audioFile ? (
+                  <div className={styles.fileCard}>
+                    <div className={`${styles.fileIcon} ${styles.audioFileIcon}`}>♫</div>
+                    <div className={styles.fileDetails}>
+                      <strong className={styles.fileName}>{audioFile.name}</strong>
+                      <span className={styles.fileMeta}>{formatBytes(audioFile.size)} · Separate audio track</span>
+                    </div>
+                    <button
+                      className={styles.removeButton}
+                      onClick={removeAudio}
+                      type="button"
+                      aria-label="Remove audio"
+                    >
+                      <svg aria-hidden="true" className="size-4" viewBox="0 0 16 16" fill="none">
+                        <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      className={styles.audioPicker}
+                      onClick={() => audioInputRef.current?.click()}
+                      type="button"
+                      disabled={!videoFile}
+                    >
+                      <span className={styles.audioPickerIcon}>♫</span>
+                      <span className={styles.audioPickerCopy}>
+                        <strong className={styles.audioPickerTitle}>Add an audio file</strong>
+                        <small className={styles.audioPickerMeta}>MP3, WAV, M4A, OGG, Opus</small>
+                      </span>
+                    </button>
+                    {videoFile && (
+                      <button
+                        className={styles.mediaContinue}
+                        type="button"
+                        onClick={() => scrollToStep("create")}
+                      >
+                        Use video audio <span aria-hidden="true">→</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {videoUrl && <section
+          ref={createStepRef}
+          id="workflow-create"
+          data-workflow-step="create"
+          className={`${styles.panel} ${styles.editor}`}
+          aria-label="Crop and create sticker"
+        >
+          <div className={styles.sectionHeading}>
+            <div>
+              <h2 className={styles.sectionTitle}>Crop and create</h2>
+              <p className={styles.sectionDescription}>Frame your clip and set its duration before creating</p>
+            </div>
+          </div>
 
           <div className={styles.sectionHeadingSecondary}>
-            <span className={styles.step}>02</span>
             <div>
-              <h2 className={styles.sectionTitle}>Choose the sound</h2>
-              <p className={styles.sectionDescription}>Use the clip audio or add a separate track</p>
+              <h3 className={styles.subsectionTitle}>Square crop</h3>
+              <p className={styles.sectionDescription}>Drag to reposition. Pinch or scroll to zoom.</p>
             </div>
           </div>
-
-          <input
-            ref={audioInputRef}
-            className={styles.hiddenInput}
-            type="file"
-            accept="audio/*,.opus"
-            onChange={chooseAudio}
-          />
-          {audioFile ? (
-            <div className={styles.fileCard}>
-              <div className={`${styles.fileIcon} ${styles.audioFileIcon}`}>♫</div>
-              <div className={styles.fileDetails}>
-                <strong className={styles.fileName}>{audioFile.name}</strong>
-                <span className={styles.fileMeta}>{formatBytes(audioFile.size)} · Separate audio track</span>
-              </div>
-              <button className={styles.removeButton} onClick={removeAudio} type="button" aria-label="Remove audio">
-                ×
-              </button>
-            </div>
-          ) : (
-            <button
-              className={styles.audioPicker}
-              onClick={() => audioInputRef.current?.click()}
-              type="button"
-              disabled={!videoFile}
+          <div
+            ref={previewStageRef}
+            className={`${styles.previewStage} ${styles.cropPreviewStage}`}
+          >
+            <div
+              className={styles.cropViewport}
+              style={{
+                width: cropViewportSize.width,
+                height: cropViewportSize.height,
+              }}
             >
-              <span className={styles.audioPickerIcon}>♫</span>
-              <span className={styles.audioPickerCopy}>
-                <strong className={styles.audioPickerTitle}>Add a different audio file</strong>
-                <small className={styles.audioPickerMeta}>MP3, WAV, M4A, OGG, or Opus</small>
-              </span>
-              <span className={styles.optional}>OPTIONAL</span>
-            </button>
-          )}
-
-          {videoFile && (
-            <div className={styles.trimSection}>
-              <div className={styles.sectionHeadingSecondary}>
-                <span className={styles.step}>03</span>
-                <div>
-                <h2 className={styles.sectionTitle}>Trim your sticker</h2>
-                <p className={styles.sectionDescription}>Sound stickers work best as short reactions</p>
-                </div>
-              </div>
-              <div className={styles.trimControls}>
-                <label className={styles.rangeLabel} htmlFor="clip-start">
-                  <span>Start time</span>
-                  <span className={styles.rangeValue}>{clipStart.toFixed(1)}s</span>
-                </label>
-                <input
-                  id="clip-start"
-                  className={styles.range}
-                  type="range"
-                  min="0"
-                  max={maxStart.toFixed(1)}
-                  step="0.1"
-                  value={Math.min(clipStart, maxStart)}
-                  onChange={(event) => setClipStart(Number(event.target.value))}
-                  disabled={!videoSeconds}
-                />
-                <label className={styles.rangeLabel} htmlFor="clip-length">
-                  <span>Duration</span>
-                  <span className={styles.rangeValue}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>
-                </label>
-                <input
-                  id="clip-length"
-                  className={styles.range}
-                  type="range"
-                  min="1"
-                  max={maxClipLength.toFixed(1)}
-                  step="0.5"
-                  value={Math.min(clipLength, maxClipLength)}
-                  onChange={(event) => setClipLength(Number(event.target.value))}
-                />
-                <div className={styles.rangeEnds}><span>1 sec</span><span>Max 10 sec</span></div>
-              </div>
+              <Cropper
+                video={videoUrl}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={handleCropComplete}
+                onCropAreaChange={handleCropAreaChange}
+                onInteractionStart={handleCropInteractionStart}
+                onInteractionEnd={handleCropInteractionEnd}
+                onMediaLoaded={(mediaSize) => {
+                  setVideoDimensions({
+                    width: mediaSize.naturalWidth,
+                    height: mediaSize.naturalHeight,
+                  });
+                  const duration = cropperVideoRef.current?.duration ?? 0;
+                  const safeDuration = Number.isFinite(duration) ? duration : 0;
+                  setVideoSeconds(safeDuration);
+                  setClipLength(
+                    Math.max(1, Math.min(5, safeDuration || 5, MAX_CLIP_SECONDS)),
+                  );
+                }}
+                setVideoRef={(ref) => {
+                  cropperVideoRef.current = ref.current;
+                }}
+                mediaProps={{
+                  muted: true,
+                  loop: true,
+                  playsInline: true,
+                  autoPlay: true,
+                }}
+                cropperProps={{
+                  role: "group",
+                  "aria-label": "Square sticker crop. Use arrow keys to refine the framing.",
+                }}
+                style={{
+                  cropAreaStyle: {
+                    border: "2px solid #c1f17b",
+                    color: "rgb(0 0 0 / 58%)",
+                  },
+                }}
+                showGrid
+                roundCropAreaPixels
+              />
             </div>
-          )}
+          </div>
+          <div className={styles.cropControls}>
+            <button
+              className={styles.cropReset}
+              type="button"
+              onClick={resetCrop}
+              disabled={busy || !cropReady || cropInteractionActive}
+            >
+              Reset crop
+            </button>
+          </div>
+
+          <div className={styles.sectionHeadingSecondary}>
+            <div>
+              <h3 className={styles.subsectionTitle}>Clip duration</h3>
+              <p className={styles.sectionDescription}>Choose a short reaction up to 10 seconds</p>
+            </div>
+          </div>
+          <div className={styles.trimControls}>
+            <label className={styles.rangeLabel} htmlFor="clip-start">
+              <span>Start time</span>
+              <span className={styles.rangeValue}>{clipStart.toFixed(1)}s</span>
+            </label>
+            <input
+              id="clip-start"
+              className={styles.range}
+              type="range"
+              min="0"
+              max={maxStart.toFixed(1)}
+              step="0.1"
+              value={Math.min(clipStart, maxStart)}
+              onChange={(event) => setClipStart(Number(event.target.value))}
+              disabled={!videoSeconds}
+            />
+            <label className={styles.rangeLabel} htmlFor="clip-length">
+              <span>Duration</span>
+              <span className={styles.rangeValue}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>
+            </label>
+            <input
+              id="clip-length"
+              className={styles.range}
+              type="range"
+              min="1"
+              max={maxClipLength.toFixed(1)}
+              step="0.5"
+              value={Math.min(clipLength, maxClipLength)}
+              onChange={(event) => setClipLength(Number(event.target.value))}
+            />
+            <div className={styles.rangeEnds}><span>1 sec</span><span>Max 10 sec</span></div>
+          </div>
 
           <button
             className={styles.createButton}
             type="button"
             onClick={createSticker}
-            disabled={busy || !videoFile}
+            disabled={busy || !croppedAreaPixels || cropInteractionActive}
           >
             {busy ? (
               <>
@@ -782,12 +1143,38 @@ export default function StickerStudio() {
             </div>
           )}
           {error && <p className={styles.errorMessage} role="alert">{error}</p>}
-        </div>
+        </section>}
 
-        <aside className={`${styles.panel} ${styles.previewPanel}`}>
+        {videoUrl && <section
+          ref={sendStepRef}
+          id="workflow-send"
+          data-workflow-step="send"
+          className={`${styles.panel} ${styles.editor}`}
+          aria-label="Send sticker"
+        >
+          <div className={styles.sectionHeading}>
+            <div>
+              <h2 className={styles.sectionTitle}>Send your sticker</h2>
+              <p className={styles.sectionDescription}>Preview, send to WhatsApp, or download the files</p>
+            </div>
+          </div>
+          <div className={styles.stickerNameField}>
+            <label className={styles.stickerNameLabel} htmlFor="sticker-name">Sticker name</label>
+            <input
+              id="sticker-name"
+              className={styles.stickerNameInput}
+              type="text"
+              maxLength={64}
+              value={stickerName}
+              onChange={handleStickerNameChange}
+              disabled={busy}
+              aria-describedby="sticker-name-help"
+            />
+            <span className="sr-only" id="sticker-name-help">Used for the exported filenames.</span>
+          </div>
           <div className={styles.previewTop}>
-            <span>LIVE PREVIEW</span>
-            {videoFile && <span className={styles.previewDuration}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>}
+            <span>{outputUrl ? "Sticker preview" : "Your finished sticker"}</span>
+            <span className={styles.previewDuration}>{Math.min(clipLength, maxClipLength).toFixed(1)}s</span>
           </div>
           <div className={styles.previewStage}>
             {outputUrl ? (
@@ -799,39 +1186,16 @@ export default function StickerStudio() {
                 height={512}
                 unoptimized
               />
-            ) : videoUrl ? (
-              <video
-                className={styles.stickerPreview}
-                src={videoUrl}
-                muted
-                loop
-                playsInline
-                autoPlay
-                onLoadedMetadata={(event) => {
-                  const duration = Number.isFinite(event.currentTarget.duration)
-                    ? event.currentTarget.duration
-                    : 0;
-                  setVideoSeconds(duration);
-                  setClipLength(Math.max(1, Math.min(5, duration || 5, MAX_CLIP_SECONDS)));
-                }}
-              />
             ) : (
               <div className={styles.previewPlaceholder}>
                 <div className={styles.placeholderSticker}>
-                  <span>👀</span>
+                  <span>♫</span>
                 </div>
-                <p className={styles.previewPlaceholderText}>Your sticker appears here</p>
+                <p className={styles.previewPlaceholderText}>
+                  Create the sticker to unlock sending and downloads
+                </p>
               </div>
             )}
-            {files && <span className={styles.previewSound}>♫</span>}
-          </div>
-          <div className={styles.previewCaption}>
-            <span className={styles.previewAvatar}>S</span>
-            <div className={styles.previewCaptionCopy}>
-              <strong className={styles.previewCaptionTitle}>Sticker preview</strong>
-              <p className={styles.previewCaptionMeta}>{files ? "Visual + sound assets ready" : "Your clip, cropped to a square"}</p>
-            </div>
-            <span className={styles.previewTime}>now</span>
           </div>
 
           {files ? (
@@ -839,7 +1203,7 @@ export default function StickerStudio() {
               <div className={styles.outputHeader}>
                 <span className={styles.successCheck}>✓</span>
                 <div className={styles.outputHeaderCopy}>
-                  <strong className={styles.outputTitle}>Ready to download</strong>
+                  <strong className={styles.outputTitle}>Ready to send</strong>
                   <small className={styles.outputSubtitle}>Visual sticker and sound track</small>
                 </div>
               </div>
@@ -864,12 +1228,14 @@ export default function StickerStudio() {
                       : "Extension not detected. Load or reload it, then refresh this page."}
                 </p>
                 <button
-                  className={`${styles.downloadButton} ${styles.extensionButton}`}
+                  className={styles.extensionButton}
                   type="button"
                   onClick={sendToWhatsApp}
                   disabled={sending || extensionStatus !== "connected"}
+                  aria-busy={sending}
                 >
-                  {sending ? "Sending through extension…" : "Send to my WhatsApp"}
+                  {sending && <span className={styles.sendSpinner} aria-hidden="true" />}
+                  <span>Send to my WhatsApp</span>
                 </button>
                 {sendStatus && (
                   <p
@@ -886,19 +1252,53 @@ export default function StickerStudio() {
                 <small className={styles.extensionNote}>Sent only through the installed extension to Message Yourself.</small>
               </div>
               <div className={styles.outputFiles}>
-                <button className={styles.outputFile} type="button" onClick={() => saveBlob(files.webp, "sticker.webp")}>
-                  <span className={styles.outputFileType}>WEBP</span><strong className={styles.outputFileName}>Sticker</strong><small className={styles.outputFileSize}>{formatBytes(files.webp.size)}</small>
+                <button
+                  className={`${styles.outputFile} group`}
+                  type="button"
+                  aria-label={`Download ${files.stickerName} animated WebP sticker`}
+                  onClick={() => saveBlob(files.webp, `${files.stickerName}.webp`)}
+                >
+                  <span className={styles.outputFileTop}>
+                    <span className={styles.outputFileType}>WEBP</span>
+                    <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                    </svg>
+                  </span>
+                  <strong className={styles.outputFileName}>Sticker</strong>
+                  <small className={styles.outputFileSize}>{formatBytes(files.webp.size)}</small>
                 </button>
-                <button className={styles.outputFile} type="button" onClick={() => saveBlob(files.ogg, "sticker.ogg")}>
-                  <span className={styles.outputFileType}>OGG</span><strong className={styles.outputFileName}>Audio</strong><small className={styles.outputFileSize}>{formatBytes(files.ogg.size)}</small>
+                <button
+                  className={`${styles.outputFile} group`}
+                  type="button"
+                  aria-label={`Download ${files.stickerName} Ogg Opus audio`}
+                  onClick={() => saveBlob(files.ogg, `${files.stickerName}.ogg`)}
+                >
+                  <span className={styles.outputFileTop}>
+                    <span className={styles.outputFileType}>OGG</span>
+                    <svg className={styles.outputFileArrow} aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5v1h10v-1" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+                    </svg>
+                  </span>
+                  <strong className={styles.outputFileName}>Audio</strong>
+                  <small className={styles.outputFileSize}>{formatBytes(files.ogg.size)}</small>
                 </button>
               </div>
               <button
                 className={styles.downloadButton}
                 type="button"
-                onClick={() => saveBlob(files.zip, "sound-sticker-assets.zip")}
+                onClick={() => saveBlob(files.zip, `${files.stickerName}.zip`)}
               >
                 Download both files <span aria-hidden="true">↓</span>
+              </button>
+              <button
+                className={styles.cropReset}
+                type="button"
+                onClick={() => {
+                  clearGeneratedOutput();
+                  scrollToStep("create");
+                }}
+              >
+                Edit crop and timing
               </button>
               <p className={styles.outputNote}>
                 Animated WebP is kept under 480 KB. WhatsApp pairs these files when sent through a compatible sound-sticker flow.
@@ -908,18 +1308,14 @@ export default function StickerStudio() {
             <div className={`${styles.previewTip} ${styles.tipCard}`}>
               <span className={styles.tipIcon}>✦</span>
               <div>
-                <strong className={styles.tipText}>Keep it punchy</strong>
-                <p className={styles.tipDescription}>Pick up to 10 seconds. The sound will be encoded as Opus audio.</p>
+                <strong className={styles.tipText}>Ready when you are</strong>
+                <p className={styles.tipDescription}>Create your sticker in the previous step. This section will take you to sending and downloads.</p>
               </div>
             </div>
           )}
-        </aside>
+        </section>}
       </section>
 
-      <footer className={styles.footer}>
-        <span>Made for expressive chats</span>
-        <span className={styles.footerMeta}><span className={styles.statusDot} /> Media stays in your browser</span>
-      </footer>
     </main>
   );
 }
