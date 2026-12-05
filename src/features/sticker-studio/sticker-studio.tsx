@@ -118,6 +118,7 @@ export default function StickerStudio() {
           visibleSteps.has("create") &&
           visibleSteps.has("send")
         ) {
+          // Keep the create step active while both desktop panels share the reading band.
           setActiveStep((current) => current === "send" ? current : "create");
           return;
         }
@@ -201,6 +202,7 @@ export default function StickerStudio() {
 
     const duration = Number.isFinite(video.duration) ? video.duration : time;
     const nextTime = Math.max(0, Math.min(time, duration));
+    // Pause on the selected frame so the preview matches the chosen start time.
     video.pause();
     if (Math.abs(video.currentTime - nextTime) > 0.001) {
       video.currentTime = nextTime;
@@ -271,6 +273,7 @@ export default function StickerStudio() {
 
   function resetCrop() {
     if (crop.x === 0 && crop.y === 0 && zoom === 1) return;
+    // Wait for the cropper to report fresh pixel bounds before allowing export.
     cropResetPendingRef.current = true;
     setCropInteractionActive(true);
     setCrop({ x: 0, y: 0 });
@@ -418,16 +421,23 @@ export default function StickerStudio() {
 
   return (
     <main className={styles.page}>
-      <section className={styles.hero}>
-        <div className={styles.eyebrow}>
+      <section className={styles.hero} data-studio-hero data-enter>
+        <div className={styles.eyebrow} data-enter-part="eyebrow">
           <span className={styles.soundIcon}>♫</span>
           Sound sticker studio
         </div>
         <h1 className={styles.heroTitle}>
-          WhatsApp sound<br />
-          <span className={styles.heroAccent}>stickers from video</span>
+          <span className="block" data-enter-part="title-first">
+            WhatsApp sound
+          </span>
+          <span
+            className={`${styles.heroAccent} block`}
+            data-enter-part="title-second"
+          >
+            stickers from video
+          </span>
         </h1>
-        <p className={styles.heroText}>
+        <p className={styles.heroText} data-enter-part="lead">
           Turn a video up to 10 seconds long into an animated sticker with Opus audio.
         </p>
       </section>

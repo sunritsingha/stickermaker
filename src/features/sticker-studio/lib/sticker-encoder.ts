@@ -25,6 +25,7 @@ export class StickerEncoder {
     if (this.ffmpeg?.loaded) return this.ffmpeg;
 
     onStatus("Loading FFmpeg in your browser…");
+    // Keep FFmpeg out of the initial client bundle until encoding is requested.
     const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
       import("@ffmpeg/ffmpeg"),
       import("@ffmpeg/util"),
@@ -137,6 +138,7 @@ export class StickerEncoder {
       packageEstimate.file(`${stickerFileName}.webp`, new Blob([]));
       packageEstimate.file(`${stickerFileName}.ogg`, ogg);
       packageEstimate.file("README.txt", readme);
+      // Reserve archive metadata and README bytes before budgeting the WebP.
       const packageOverhead = (await packageEstimate.generateAsync({
         type: "blob",
         compression: "STORE",
